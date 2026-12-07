@@ -50,6 +50,8 @@ final class SlotSprite
 		graphics.setComposite(AlphaComposite.SrcOver.derive(alpha));
 		graphics.drawImage(image, bounds.x + (bounds.width - width) / 2, bounds.y + (bounds.height - height) / 2, width, height, null);
 		graphics.setComposite(composite);
-		graphics.setRenderingHint(RenderingHints.KEY_INTERPOLATION, interpolation);
+		// A graphics with no hint set reports null, which cannot be set back; its default is nearest neighbour
+		graphics.setRenderingHint(RenderingHints.KEY_INTERPOLATION,
+			interpolation == null ? RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR : interpolation);
 	}
 }

@@ -381,6 +381,37 @@ public class InventoryFadeInTest
 	}
 
 	@Test
+	public void simultaneousPulsesOnSeveralSlotsEachAnimateWhateverTheRedrawOrder()
+	{
+		final Widget first = slot;
+		final Widget second = newSlot(5, OTHER_ITEM, 0);
+		when(items.getChild(5)).thenReturn(second);
+		when(first.getItemQuantity()).thenReturn(100);
+		when(second.getItemQuantity()).thenReturn(40);
+		when(scaleIn.sprite(first)).thenReturn(sprite);
+		when(scaleIn.sprite(second)).thenReturn(sprite);
+
+		scalingFadeIn.pulse(SLOT, new Item(ITEM, 100), false, 0);
+		scalingFadeIn.pulse(5, new Item(OTHER_ITEM, 40), false, 0);
+		// The client does not redraw slots in order, and the later slot can be drawn first
+		scalingFadeIn.onSlotDrawn(second, 0);
+		scalingFadeIn.onSlotDrawn(first, 0);
+		scalingFadeIn.update(DURATION_NANOS / 2);
+
+		assertEquals(255, opacities.get(first).get());
+		assertEquals(255, opacities.get(second).get());
+		verify(scaleIn).show(eq(first), eq(sprite), floatThat(value -> Math.abs(value - 0.85f) < 0.001f), eq(1f));
+		verify(scaleIn).show(eq(second), eq(sprite), floatThat(value -> Math.abs(value - 0.85f) < 0.001f), eq(1f));
+
+		scalingFadeIn.update(DURATION_NANOS);
+
+		assertEquals(0, opacities.get(first).get());
+		assertEquals(0, opacities.get(second).get());
+		verify(scaleIn).remove(SLOT);
+		verify(scaleIn).remove(5);
+	}
+
+	@Test
 	public void pulseStaysPendingUntilTheSlotShowsTheNewQuantity()
 	{
 		when(slot.getItemQuantity()).thenReturn(50);
