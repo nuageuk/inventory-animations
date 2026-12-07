@@ -28,6 +28,7 @@ package com.inventoryanimations;
 import javax.inject.Inject;
 import net.runelite.api.Client;
 import net.runelite.api.GameState;
+import net.runelite.api.Item;
 import net.runelite.api.ItemContainer;
 import net.runelite.api.ScriptID;
 import net.runelite.api.events.BeforeRender;
@@ -101,10 +102,20 @@ public class InventoryAnimationsPlugin extends Plugin
 			return;
 		}
 
-		final InventoryTracker.Changes changes = tracker.update(event.getItemContainer().getItems());
-		changes.changed.forEach(fadeIn::cancel);
+		final Item[] items = event.getItemContainer().getItems();
+		final InventoryTracker.Changes changes = tracker.update(items);
 		final long now = System.nanoTime();
-		changes.appeared.forEach(slot -> fadeIn.start(slot, now));
+		for (int slot : changes.changed)
+		{
+			if (!changes.appeared.contains(slot))
+			{
+				fadeIn.cancel(slot);
+			}
+		}
+		for (int slot : changes.appeared)
+		{
+			fadeIn.expect(slot, items[slot].getId(), now);
+		}
 	}
 
 	@Subscribe
@@ -116,10 +127,9 @@ public class InventoryAnimationsPlugin extends Plugin
 	@Subscribe
 	public void onScriptPostFired(ScriptPostFired event)
 	{
-		// A redraw can reset a slot's opacity, so reapply the fade before the frame is drawn
 		if (event.getScriptId() == ScriptID.INVENTORY_DRAWITEM)
 		{
-			fadeIn.update(System.nanoTime());
+			fadeIn.onSlotDrawn(client.getScriptActiveWidget(), System.nanoTime());
 		}
 	}
 }

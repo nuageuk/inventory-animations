@@ -25,12 +25,17 @@
  */
 package com.inventoryanimations;
 
+import java.util.HashMap;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import net.runelite.api.Client;
 import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.widgets.Widget;
 import org.junit.Before;
 import org.junit.Test;
+import static com.inventoryanimations.InventoryFadeIn.DURATION_NANOS;
+import static com.inventoryanimations.InventoryFadeIn.PENDING_TIMEOUT_NANOS;
+import static com.inventoryanimations.InventoryFadeIn.START_OPACITY;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -43,68 +48,79 @@ public class InventoryFadeInTest
 {
 	private static final long MS = 1_000_000L;
 	private static final int SLOT = 3;
+	private static final int ITEM = 385;
+	private static final int OTHER_ITEM = 379;
+	private static final int EMPTY_SLOT_PLACEHOLDER = 6512;
 
 	private final Client client = mock(Client.class);
 	private final Widget items = mock(Widget.class);
 	private final InventoryFadeIn fadeIn = new InventoryFadeIn(client);
 
+	private final Map<Widget, AtomicInteger> opacities = new HashMap<>();
 	private Widget slot;
 	private AtomicInteger opacity;
 
 	/** A slot widget whose opacity behaves like the real thing. */
-	private Widget newSlot(int initialOpacity)
+	private Widget newSlot(int index, int itemId, int initialOpacity)
 	{
 		final AtomicInteger value = new AtomicInteger(initialOpacity);
 		final Widget widget = mock(Widget.class);
+		when(widget.getParentId()).thenReturn(InterfaceID.Inventory.ITEMS);
+		when(widget.getIndex()).thenReturn(index);
+		when(widget.getItemId()).thenReturn(itemId);
 		when(widget.getOpacity()).thenAnswer(invocation -> value.get());
 		when(widget.setOpacity(anyInt())).thenAnswer(invocation ->
 		{
 			value.set(invocation.getArgument(0));
 			return widget;
 		});
-		opacity = value;
+		opacities.put(widget, value);
 		return widget;
 	}
 
 	private void showSlot(Widget widget)
 	{
 		slot = widget;
-		when(items.getChild(SLOT)).thenReturn(widget);
+		opacity = opacities.get(widget);
+		when(items.getChild(widget.getIndex())).thenReturn(widget);
+	}
+
+	/** Registers the fade and draws the slot as the client does after the inventory event. */
+	private void appearAndDraw(long now)
+	{
+		fadeIn.expect(SLOT, ITEM, now);
+		fadeIn.onSlotDrawn(slot, now);
 	}
 
 	@Before
 	public void setUp()
 	{
 		when(client.getWidget(InterfaceID.Inventory.ITEMS)).thenReturn(items);
-		showSlot(newSlot(0));
+		showSlot(newSlot(SLOT, ITEM, 0));
 	}
 
 	@Test
-	public void fadesFromPartlyVisibleBackToOriginalOpacity()
+	public void fadesFromStartOpacityBackToOriginalOpacity()
 	{
-		fadeIn.start(SLOT, 0);
+		appearAndDraw(0);
+		assertEquals(START_OPACITY, opacity.get());
 
-		fadeIn.update(0);
-		final int first = opacity.get();
-		assertTrue("starts partly visible, not invisible", first > 0 && first < 255);
-
-		fadeIn.update(125 * MS);
+		fadeIn.update(DURATION_NANOS / 2);
 		final int middle = opacity.get();
-		assertTrue("moves towards opaque", middle > 0 && middle < first);
+		assertTrue("moves towards opaque", middle > 0 && middle < START_OPACITY);
 
-		fadeIn.update(250 * MS);
+		fadeIn.update(DURATION_NANOS);
 		assertEquals(0, opacity.get());
 	}
 
 	@Test
 	public void finishedFadeIsNotTouchedAgain()
 	{
-		fadeIn.start(SLOT, 0);
-		fadeIn.update(0);
-		fadeIn.update(300 * MS);
+		appearAndDraw(0);
+		fadeIn.update(DURATION_NANOS + MS);
 		opacity.set(77);
 
-		fadeIn.update(400 * MS);
+		fadeIn.update(DURATION_NANOS + 2 * MS);
 
 		assertEquals(77, opacity.get());
 	}
@@ -112,11 +128,10 @@ public class InventoryFadeInTest
 	@Test
 	public void returnsToNonZeroOriginalOpacity()
 	{
-		showSlot(newSlot(100));
-		fadeIn.start(SLOT, 0);
+		showSlot(newSlot(SLOT, ITEM, 100));
+		appearAndDraw(0);
 
-		fadeIn.update(0);
-		fadeIn.update(300 * MS);
+		fadeIn.update(DURATION_NANOS + MS);
 
 		assertEquals(100, opacity.get());
 	}
@@ -124,11 +139,155 @@ public class InventoryFadeInTest
 	@Test
 	public void leavesSlotsThatAreAlreadyMoreTransparentThanTheFadeStart()
 	{
-		showSlot(newSlot(255));
-		fadeIn.start(SLOT, 0);
+		showSlot(newSlot(SLOT, ITEM, 255));
+		appearAndDraw(0);
 
-		fadeIn.update(0);
-		fadeIn.update(100 * MS);
+		fadeIn.update(DURATION_NANOS / 2);
+
+		verify(slot, never()).setOpacity(anyInt());
+	}
+
+	/** The observed sequence: the event fires while the slot widget still holds an empty, hidden slot. */
+	@Test
+	public void staleHiddenWidgetBeforeRedrawDoesNotCancelFade()
+	{
+		final Widget stale = newSlot(SLOT, EMPTY_SLOT_PLACEHOLDER, 255);
+		when(stale.isHidden()).thenReturn(true);
+		showSlot(stale);
+
+		fadeIn.expect(SLOT, ITEM, 0);
+		fadeIn.update(MS);
+		verify(stale, never()).setOpacity(anyInt());
+
+		// The client now redraws the slot with the new item
+		final Widget redrawn = newSlot(SLOT, ITEM, 0);
+		showSlot(redrawn);
+		fadeIn.onSlotDrawn(redrawn, 2 * MS);
+
+		assertEquals(START_OPACITY, opacity.get());
+	}
+
+	@Test
+	public void unrelatedSlotRedrawsDoNotCancelOrStartPendingFade()
+	{
+		fadeIn.expect(SLOT, ITEM, 0);
+
+		for (int index = 0; index < 28; index++)
+		{
+			if (index != SLOT)
+			{
+				final Widget other = newSlot(index, ITEM, 0);
+				fadeIn.onSlotDrawn(other, MS);
+				verify(other, never()).setOpacity(anyInt());
+			}
+		}
+
+		fadeIn.onSlotDrawn(slot, 2 * MS);
+		assertEquals(START_OPACITY, opacity.get());
+	}
+
+	@Test
+	public void redrawWithADifferentItemIsIgnored()
+	{
+		fadeIn.expect(SLOT, ITEM, 0);
+		final Widget stale = newSlot(SLOT, OTHER_ITEM, 0);
+
+		fadeIn.onSlotDrawn(stale, MS);
+		verify(stale, never()).setOpacity(anyInt());
+
+		fadeIn.onSlotDrawn(slot, 2 * MS);
+		assertEquals(START_OPACITY, opacity.get());
+	}
+
+	@Test
+	public void redrawOutsideTheInventoryIsIgnored()
+	{
+		fadeIn.expect(SLOT, ITEM, 0);
+		final Widget bank = newSlot(SLOT, ITEM, 0);
+		when(bank.getParentId()).thenReturn(InterfaceID.Bankside.ITEMS);
+
+		fadeIn.onSlotDrawn(bank, MS);
+
+		verify(bank, never()).setOpacity(anyInt());
+	}
+
+	@Test
+	public void duplicateExpectationDoesNotRestartRunningFade()
+	{
+		appearAndDraw(0);
+		fadeIn.update(DURATION_NANOS / 2);
+		final int middle = opacity.get();
+
+		fadeIn.expect(SLOT, ITEM, DURATION_NANOS / 2);
+		fadeIn.onSlotDrawn(slot, DURATION_NANOS / 2);
+
+		assertEquals(middle, opacity.get());
+	}
+
+	@Test
+	public void differentItemSupersedesPendingFade()
+	{
+		fadeIn.expect(SLOT, OTHER_ITEM, 0);
+		fadeIn.expect(SLOT, ITEM, MS);
+
+		fadeIn.onSlotDrawn(newSlot(SLOT, OTHER_ITEM, 0), 2 * MS);
+		fadeIn.onSlotDrawn(slot, 3 * MS);
+
+		assertEquals(START_OPACITY, opacity.get());
+	}
+
+	@Test
+	public void supersedingARunningFadeRestoresTheSlotFirst()
+	{
+		appearAndDraw(0);
+
+		fadeIn.expect(SLOT, OTHER_ITEM, MS);
+
+		assertEquals(0, opacity.get());
+	}
+
+	@Test
+	public void pendingFadeExpiresIfTheSlotIsNeverRedrawn()
+	{
+		fadeIn.expect(SLOT, ITEM, 0);
+		fadeIn.update(PENDING_TIMEOUT_NANOS + MS);
+
+		fadeIn.onSlotDrawn(slot, PENDING_TIMEOUT_NANOS + 2 * MS);
+
+		verify(slot, never()).setOpacity(anyInt());
+	}
+
+	@Test
+	public void pendingFadeIsDiscardedWhileInventoryIsHidden()
+	{
+		fadeIn.expect(SLOT, ITEM, 0);
+		when(items.isHidden()).thenReturn(true);
+		fadeIn.update(MS);
+		when(items.isHidden()).thenReturn(false);
+
+		fadeIn.onSlotDrawn(slot, 2 * MS);
+
+		verify(slot, never()).setOpacity(anyInt());
+	}
+
+	@Test
+	public void cancelDiscardsPendingFade()
+	{
+		fadeIn.expect(SLOT, ITEM, 0);
+		fadeIn.cancel(SLOT);
+
+		fadeIn.onSlotDrawn(slot, MS);
+
+		verify(slot, never()).setOpacity(anyInt());
+	}
+
+	@Test
+	public void restoreAllDiscardsPendingFades()
+	{
+		fadeIn.expect(SLOT, ITEM, 0);
+		fadeIn.restoreAll();
+
+		fadeIn.onSlotDrawn(slot, MS);
 
 		verify(slot, never()).setOpacity(anyInt());
 	}
@@ -136,8 +295,7 @@ public class InventoryFadeInTest
 	@Test
 	public void cancelRestoresOriginalOpacity()
 	{
-		fadeIn.start(SLOT, 0);
-		fadeIn.update(0);
+		appearAndDraw(0);
 
 		fadeIn.cancel(SLOT);
 
@@ -147,97 +305,77 @@ public class InventoryFadeInTest
 	@Test
 	public void cancelDoesNotOverwriteAnotherPluginsChange()
 	{
-		fadeIn.start(SLOT, 0);
-		fadeIn.update(0);
-		opacity.set(255);
+		appearAndDraw(0);
+		opacity.set(90);
 
 		fadeIn.cancel(SLOT);
 
-		assertEquals(255, opacity.get());
+		assertEquals(90, opacity.get());
 	}
 
 	@Test
-	public void restoreAllRestoresEveryActiveFade()
+	public void restoreAllRestoresEveryRunningFade()
 	{
-		fadeIn.start(SLOT, 0);
-		fadeIn.update(0);
+		appearAndDraw(0);
 
 		fadeIn.restoreAll();
 		assertEquals(0, opacity.get());
 
 		opacity.set(77);
-		fadeIn.update(10 * MS);
+		fadeIn.update(MS);
 		assertEquals("no fade should remain active", 77, opacity.get());
-	}
-
-	@Test
-	public void restartingAFadeKeepsTheOriginalOpacity()
-	{
-		fadeIn.start(SLOT, 0);
-		fadeIn.update(0);
-
-		fadeIn.start(SLOT, 100 * MS);
-		assertEquals(0, opacity.get());
-
-		fadeIn.update(100 * MS);
-		fadeIn.update(400 * MS);
-		assertEquals(0, opacity.get());
 	}
 
 	@Test
 	public void redrawThatResetsOpacityIsReappliedAndRestored()
 	{
-		fadeIn.start(SLOT, 0);
-		fadeIn.update(0);
+		appearAndDraw(0);
 		opacity.set(0);
 
-		fadeIn.update(10 * MS);
+		fadeIn.onSlotDrawn(slot, MS);
 		assertTrue("fade resumes after the redraw", opacity.get() > 0);
 
-		fadeIn.update(300 * MS);
+		fadeIn.update(DURATION_NANOS + MS);
 		assertEquals(0, opacity.get());
 	}
 
 	@Test
-	public void hiddenInventoryRestoresAndDiscardsFades()
+	public void hiddenInventoryRestoresAndDiscardsRunningFade()
 	{
-		fadeIn.start(SLOT, 0);
-		fadeIn.update(0);
+		appearAndDraw(0);
 		when(items.isHidden()).thenReturn(true);
 
-		fadeIn.update(10 * MS);
+		fadeIn.update(MS);
 		assertEquals(0, opacity.get());
 
 		when(items.isHidden()).thenReturn(false);
 		opacity.set(77);
-		fadeIn.update(20 * MS);
+		fadeIn.update(2 * MS);
 		assertEquals("fade must not resume when the inventory is shown again", 77, opacity.get());
 	}
 
 	@Test
 	public void rebuiltWidgetIsFadedWithoutTouchingTheOldOne()
 	{
-		fadeIn.start(SLOT, 0);
-		fadeIn.update(0);
+		appearAndDraw(0);
 		final Widget old = slot;
 		final AtomicInteger oldOpacity = opacity;
 
-		showSlot(newSlot(0));
-		fadeIn.update(10 * MS);
+		showSlot(newSlot(SLOT, ITEM, 0));
+		fadeIn.update(MS);
 
 		assertTrue(opacity.get() > 0);
-		assertEquals(170, oldOpacity.get());
+		assertEquals(START_OPACITY, oldOpacity.get());
 		verify(old, never()).setOpacity(0);
 	}
 
 	@Test
 	public void missingInventoryWidgetDiscardsFades()
 	{
-		fadeIn.start(SLOT, 0);
-		fadeIn.update(0);
+		appearAndDraw(0);
 		when(client.getWidget(InterfaceID.Inventory.ITEMS)).thenReturn(null);
 
-		fadeIn.update(10 * MS);
+		fadeIn.update(MS);
 		fadeIn.restoreAll();
 
 		verify(slot, never()).setOpacity(0);

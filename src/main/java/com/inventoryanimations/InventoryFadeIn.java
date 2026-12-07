@@ -36,26 +36,36 @@ import net.runelite.api.widgets.Widget;
  * Fades newly appeared inventory items in by animating the opacity of their native slot widgets.
  * Only the opacity is touched, never the item, bounds or visibility, so clicks behave as normal.
  * Must be used from the client thread.
+ * <p>
+ * Inventory events arrive before the client redraws the slots, so a slot widget still holds its
+ * previous contents at that point. A fade is therefore pending until the slot is redrawn with the
+ * expected item, and only then begins.
  */
 class InventoryFadeIn
 {
-	private static final long DURATION_NANOS = 250_000_000L;
+	static final long DURATION_NANOS = 250_000_000L;
 	/** Widget opacity when the fade begins; 0 is opaque and 255 is invisible. */
-	private static final int START_OPACITY = 170;
+	static final int START_OPACITY = 170;
+	/** How long to wait for the redraw of a slot before giving up on its pending fade. */
+	static final long PENDING_TIMEOUT_NANOS = 1_000_000_000L;
 	private static final int UNSET = -1;
 
 	private static class Fade
 	{
-		private final long start;
+		private final int itemId;
+		private final long registered;
+		private boolean begun;
+		private long start;
 		private Widget widget;
 		/** The opacity the slot had before we touched it, or that another writer last set. */
 		private int original;
 		/** The opacity we last wrote, or UNSET if we have not written to the current widget. */
 		private int applied = UNSET;
 
-		private Fade(long start)
+		private Fade(int itemId, long registered)
 		{
-			this.start = start;
+			this.itemId = itemId;
+			this.registered = registered;
 		}
 	}
 
@@ -67,10 +77,17 @@ class InventoryFadeIn
 		this.client = client;
 	}
 
-	void start(int slot, long now)
+	/** Registers a fade for an item that has just appeared in a slot; it begins once the slot is redrawn. */
+	void expect(int slot, int itemId, long now)
 	{
+		final Fade existing = fades.get(slot);
+		if (existing != null && existing.itemId == itemId)
+		{
+			return;
+		}
+
 		cancel(slot);
-		fades.put(slot, new Fade(now));
+		fades.put(slot, new Fade(itemId, now));
 	}
 
 	void cancel(int slot)
@@ -88,7 +105,33 @@ class InventoryFadeIn
 		fades.clear();
 	}
 
-	/** Advances every active fade; call each frame before widgets are drawn and after slots are redrawn. */
+	/** Call when the client has just drawn an inventory slot; begins or reapplies that slot's fade. */
+	void onSlotDrawn(Widget slot, long now)
+	{
+		if (slot == null || slot.getParentId() != InterfaceID.Inventory.ITEMS)
+		{
+			return;
+		}
+
+		final Fade fade = fades.get(slot.getIndex());
+		if (fade == null || fade.itemId != slot.getItemId())
+		{
+			return;
+		}
+
+		if (!fade.begun)
+		{
+			fade.begun = true;
+			fade.start = now;
+		}
+
+		if (step(fade, slot, !slot.isHidden(), now))
+		{
+			fades.remove(slot.getIndex());
+		}
+	}
+
+	/** Advances every begun fade; call each frame before widgets are drawn. */
 	void update(long now)
 	{
 		if (fades.isEmpty())
@@ -102,40 +145,55 @@ class InventoryFadeIn
 		{
 			final Map.Entry<Integer, Fade> entry = it.next();
 			final Fade fade = entry.getValue();
+			if (!fade.begun)
+			{
+				if (!visible || now - fade.registered > PENDING_TIMEOUT_NANOS)
+				{
+					it.remove();
+				}
+				continue;
+			}
+
 			final Widget slot = items == null ? null : items.getChild(entry.getKey());
 			if (slot == null)
 			{
 				// The widgets have been torn down, so there is nothing left to restore
 				it.remove();
-				continue;
 			}
-
-			if (slot != fade.widget)
+			else if (step(fade, slot, visible, now))
 			{
-				// Rebuilt widget: forget anything written to the old one
-				fade.widget = slot;
-				fade.applied = UNSET;
-			}
-
-			final int current = slot.getOpacity();
-			if (current != fade.applied)
-			{
-				// The slot was reset by a redraw or changed by another plugin; that is the opacity to return to
-				fade.original = current;
-			}
-
-			final float progress = (now - fade.start) / (float) DURATION_NANOS;
-			if (!visible || progress >= 1f || fade.original >= START_OPACITY)
-			{
-				restore(fade);
 				it.remove();
 			}
-			else
-			{
-				fade.applied = START_OPACITY + (int) ((fade.original - START_OPACITY) * progress);
-				slot.setOpacity(fade.applied);
-			}
 		}
+	}
+
+	/** Applies the fade's current opacity to the slot, and returns whether the fade has finished. */
+	private boolean step(Fade fade, Widget slot, boolean visible, long now)
+	{
+		if (slot != fade.widget)
+		{
+			// First write, or a rebuilt widget: forget anything written to the old one
+			fade.widget = slot;
+			fade.applied = UNSET;
+		}
+
+		final int current = slot.getOpacity();
+		if (current != fade.applied)
+		{
+			// The slot was reset by a redraw or changed by another plugin; that is the opacity to return to
+			fade.original = current;
+		}
+
+		final float progress = (now - fade.start) / (float) DURATION_NANOS;
+		if (!visible || progress >= 1f || fade.original >= START_OPACITY)
+		{
+			restore(fade);
+			return true;
+		}
+
+		fade.applied = START_OPACITY + (int) ((fade.original - START_OPACITY) * progress);
+		slot.setOpacity(fade.applied);
+		return false;
 	}
 
 	private void restore(Fade fade)
