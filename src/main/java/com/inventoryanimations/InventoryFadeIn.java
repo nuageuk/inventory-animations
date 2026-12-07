@@ -1,0 +1,149 @@
+/*
+ * Copyright (c) 2026, Oliver <oliver.boniface7@gmail.com>
+ * All rights reserved.
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions are met:
+ *
+ * * Redistributions of source code must retain the above copyright notice, this
+ *   list of conditions and the following disclaimer.
+ *
+ * * Redistributions in binary form must reproduce the above copyright notice,
+ *   this list of conditions and the following disclaimer in the documentation
+ *   and/or other materials provided with the distribution.
+ *
+ * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+ * AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+ * IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+ * DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+ * FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+ * DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+ * SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+ * CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+ * OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+ * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ */
+package com.inventoryanimations;
+
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.Map;
+import net.runelite.api.Client;
+import net.runelite.api.gameval.InterfaceID;
+import net.runelite.api.widgets.Widget;
+
+/**
+ * Fades newly appeared inventory items in by animating the opacity of their native slot widgets.
+ * Only the opacity is touched, never the item, bounds or visibility, so clicks behave as normal.
+ * Must be used from the client thread.
+ */
+class InventoryFadeIn
+{
+	private static final long DURATION_NANOS = 250_000_000L;
+	/** Widget opacity when the fade begins; 0 is opaque and 255 is invisible. */
+	private static final int START_OPACITY = 170;
+	private static final int UNSET = -1;
+
+	private static class Fade
+	{
+		private final long start;
+		private Widget widget;
+		/** The opacity the slot had before we touched it, or that another writer last set. */
+		private int original;
+		/** The opacity we last wrote, or UNSET if we have not written to the current widget. */
+		private int applied = UNSET;
+
+		private Fade(long start)
+		{
+			this.start = start;
+		}
+	}
+
+	private final Client client;
+	private final Map<Integer, Fade> fades = new HashMap<>();
+
+	InventoryFadeIn(Client client)
+	{
+		this.client = client;
+	}
+
+	void start(int slot, long now)
+	{
+		cancel(slot);
+		fades.put(slot, new Fade(now));
+	}
+
+	void cancel(int slot)
+	{
+		final Fade fade = fades.remove(slot);
+		if (fade != null)
+		{
+			restore(fade);
+		}
+	}
+
+	void restoreAll()
+	{
+		fades.values().forEach(this::restore);
+		fades.clear();
+	}
+
+	/** Advances every active fade; call each frame before widgets are drawn and after slots are redrawn. */
+	void update(long now)
+	{
+		if (fades.isEmpty())
+		{
+			return;
+		}
+
+		final Widget items = client.getWidget(InterfaceID.Inventory.ITEMS);
+		final boolean visible = items != null && !items.isHidden();
+		for (Iterator<Map.Entry<Integer, Fade>> it = fades.entrySet().iterator(); it.hasNext(); )
+		{
+			final Map.Entry<Integer, Fade> entry = it.next();
+			final Fade fade = entry.getValue();
+			final Widget slot = items == null ? null : items.getChild(entry.getKey());
+			if (slot == null)
+			{
+				// The widgets have been torn down, so there is nothing left to restore
+				it.remove();
+				continue;
+			}
+
+			if (slot != fade.widget)
+			{
+				// Rebuilt widget: forget anything written to the old one
+				fade.widget = slot;
+				fade.applied = UNSET;
+			}
+
+			final int current = slot.getOpacity();
+			if (current != fade.applied)
+			{
+				// The slot was reset by a redraw or changed by another plugin; that is the opacity to return to
+				fade.original = current;
+			}
+
+			final float progress = (now - fade.start) / (float) DURATION_NANOS;
+			if (!visible || progress >= 1f || fade.original >= START_OPACITY)
+			{
+				restore(fade);
+				it.remove();
+			}
+			else
+			{
+				fade.applied = START_OPACITY + (int) ((fade.original - START_OPACITY) * progress);
+				slot.setOpacity(fade.applied);
+			}
+		}
+	}
+
+	private void restore(Fade fade)
+	{
+		// Only undo our own write; if someone else has changed the opacity since, leave it alone
+		if (fade.applied != UNSET && fade.widget.getOpacity() == fade.applied)
+		{
+			fade.widget.setOpacity(fade.original);
+		}
+	}
+}

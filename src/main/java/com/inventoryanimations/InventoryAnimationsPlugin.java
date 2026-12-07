@@ -26,19 +26,20 @@
 package com.inventoryanimations;
 
 import javax.inject.Inject;
-import lombok.extern.slf4j.Slf4j;
 import net.runelite.api.Client;
 import net.runelite.api.GameState;
 import net.runelite.api.ItemContainer;
+import net.runelite.api.ScriptID;
+import net.runelite.api.events.BeforeRender;
 import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.ItemContainerChanged;
+import net.runelite.api.events.ScriptPostFired;
 import net.runelite.api.gameval.InventoryID;
 import net.runelite.client.callback.ClientThread;
 import net.runelite.client.eventbus.Subscribe;
 import net.runelite.client.plugins.Plugin;
 import net.runelite.client.plugins.PluginDescriptor;
 
-@Slf4j
 @PluginDescriptor(
 	name = "Inventory Animations",
 	description = "Smooth, optional fade animations when items appear in your inventory.",
@@ -53,10 +54,12 @@ public class InventoryAnimationsPlugin extends Plugin
 	private ClientThread clientThread;
 
 	private final InventoryTracker tracker = new InventoryTracker();
+	private InventoryFadeIn fadeIn;
 
 	@Override
 	protected void startUp()
 	{
+		fadeIn = new InventoryFadeIn(client);
 		// Seed the baseline so enabling the plugin mid-session does not animate the whole inventory
 		clientThread.invoke(() ->
 		{
@@ -71,7 +74,11 @@ public class InventoryAnimationsPlugin extends Plugin
 	@Override
 	protected void shutDown()
 	{
-		clientThread.invoke(tracker::reset);
+		clientThread.invoke(() ->
+		{
+			tracker.reset();
+			fadeIn.restoreAll();
+		});
 	}
 
 	@Subscribe
@@ -82,6 +89,7 @@ public class InventoryAnimationsPlugin extends Plugin
 		if (state != GameState.LOGGED_IN && state != GameState.LOADING)
 		{
 			tracker.reset();
+			fadeIn.restoreAll();
 		}
 	}
 
@@ -94,9 +102,24 @@ public class InventoryAnimationsPlugin extends Plugin
 		}
 
 		final InventoryTracker.Changes changes = tracker.update(event.getItemContainer().getItems());
-		if (!changes.appeared.isEmpty())
+		changes.changed.forEach(fadeIn::cancel);
+		final long now = System.nanoTime();
+		changes.appeared.forEach(slot -> fadeIn.start(slot, now));
+	}
+
+	@Subscribe
+	public void onBeforeRender(BeforeRender event)
+	{
+		fadeIn.update(System.nanoTime());
+	}
+
+	@Subscribe
+	public void onScriptPostFired(ScriptPostFired event)
+	{
+		// A redraw can reset a slot's opacity, so reapply the fade before the frame is drawn
+		if (event.getScriptId() == ScriptID.INVENTORY_DRAWITEM)
 		{
-			log.debug("Inventory slots appeared: {}", changes.appeared);
+			fadeIn.update(System.nanoTime());
 		}
 	}
 }
