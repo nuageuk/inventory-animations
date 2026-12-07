@@ -145,6 +145,8 @@ public class InventoryAnimationsPlugin extends Plugin
 		{
 			fadeIn.expect(slot, items[slot].getId(), now);
 		}
+		changes.increased.forEach(slot -> fadeIn.pulse(slot, items[slot], true, now));
+		changes.decreased.forEach(slot -> fadeIn.pulse(slot, items[slot], false, now));
 	}
 
 	@Subscribe

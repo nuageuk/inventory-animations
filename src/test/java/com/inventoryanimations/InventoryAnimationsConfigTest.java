@@ -66,6 +66,22 @@ public class InventoryAnimationsConfigTest
 	}
 
 	@Test
+	public void defaultsToPulsingGrowingStacksTowardsOneHundredFifteenPercent()
+	{
+		assertTrue(config.pulseUp());
+		assertEquals(150, config.pulseUpDuration());
+		assertEquals(115, config.pulseUpScale());
+	}
+
+	@Test
+	public void defaultsToPulsingShrinkingStacksTowardsEightyFivePercent()
+	{
+		assertTrue(config.pulseDown());
+		assertEquals(150, config.pulseDownDuration());
+		assertEquals(85, config.pulseDownScale());
+	}
+
+	@Test
 	public void defaultsToScalingOutToSixtyFivePercent()
 	{
 		assertTrue(config.scaleOut());

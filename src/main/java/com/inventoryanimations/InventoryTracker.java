@@ -47,6 +47,9 @@ class InventoryTracker
 		final List<Integer> appeared = new ArrayList<>();
 		/** Slots that are now empty, with the item that was removed from each. Moves and replacements are excluded. */
 		final Map<Integer, Item> removed = new LinkedHashMap<>();
+		/** Slots whose item stayed the same but whose stack grew or shrank. */
+		final List<Integer> increased = new ArrayList<>();
+		final List<Integer> decreased = new ArrayList<>();
 	}
 
 	private int[] ids;
@@ -97,7 +100,11 @@ class InventoryTracker
 			}
 
 			changes.changed.add(slot);
-			if (oldId != newIds[slot])
+			if (oldId == newIds[slot])
+			{
+				(newQuantities[slot] > oldQuantity ? changes.increased : changes.decreased).add(slot);
+			}
+			else
 			{
 				if (oldId != EMPTY)
 				{

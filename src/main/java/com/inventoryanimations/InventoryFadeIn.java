@@ -31,6 +31,7 @@ import java.util.Iterator;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import net.runelite.api.Client;
+import net.runelite.api.Item;
 import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.widgets.Widget;
 
@@ -51,10 +52,13 @@ class InventoryFadeIn
 	static final long PENDING_TIMEOUT_NANOS = 1_000_000_000L;
 	private static final int UNSET = -1;
 	private static final int HIDDEN = 255;
+	private static final int ANY_QUANTITY = -1;
 
 	private static class Fade
 	{
 		private final int itemId;
+		/** The quantity the slot must show before this begins, so the drawn stack number is the updated one. */
+		private final int quantity;
 		private final long registered;
 		/**
 		 * Settings are fixed when the fade is registered, so changing them never disturbs a running fade.
@@ -64,7 +68,9 @@ class InventoryFadeIn
 		/** Widget opacity when the fade begins; 0 is opaque and 255 is invisible. */
 		private final int startOpacity;
 		private final long scaleDuration;
-		private final float startScale;
+		/** The scale the animation starts from, or for a pulse the scale it peaks at before returning to full size. */
+		private final float scale;
+		private final boolean pulse;
 		/** How long the animation lasts, which is known once it is clear whether the scale can be drawn. */
 		private long duration;
 		private boolean begun;
@@ -77,14 +83,16 @@ class InventoryFadeIn
 		/** The opacity we last wrote, or UNSET if we have not written to the current widget. */
 		private int applied = UNSET;
 
-		private Fade(int itemId, long registered, long fadeDuration, int startOpacity, long scaleDuration, float startScale)
+		private Fade(int itemId, int quantity, long registered, long fadeDuration, int startOpacity, long scaleDuration, float scale, boolean pulse)
 		{
 			this.itemId = itemId;
+			this.quantity = quantity;
 			this.registered = registered;
 			this.fadeDuration = fadeDuration;
 			this.startOpacity = startOpacity;
 			this.scaleDuration = scaleDuration;
-			this.startScale = startScale;
+			this.scale = scale;
+			this.pulse = pulse;
 		}
 	}
 
@@ -123,11 +131,28 @@ class InventoryFadeIn
 		}
 
 		cancel(slot);
-		fades.put(slot, new Fade(itemId, now,
+		fades.put(slot, new Fade(itemId, ANY_QUANTITY, now,
 			fade ? TimeUnit.MILLISECONDS.toNanos(config.fadeInDuration()) : 0,
 			255 * (100 - config.fadeInVisibility()) / 100,
 			scale ? TimeUnit.MILLISECONDS.toNanos(config.scaleInDuration()) : 0,
-			config.scaleInStart() / 100f));
+			config.scaleInStart() / 100f, false));
+	}
+
+	/**
+	 * Registers a pulse for a stack whose quantity has just changed; it begins once the slot is redrawn with the new quantity.
+	 * A pulse replaces any animation still running on the slot, and is only drawn by the overlay, never as an opacity fade.
+	 */
+	void pulse(int slot, Item item, boolean increase, long now)
+	{
+		if (scaleIn == null || !(increase ? config.pulseUp() : config.pulseDown()))
+		{
+			return;
+		}
+
+		cancel(slot);
+		fades.put(slot, new Fade(item.getId(), item.getQuantity(), now, 0, 0,
+			TimeUnit.MILLISECONDS.toNanos(increase ? config.pulseUpDuration() : config.pulseDownDuration()),
+			(increase ? config.pulseUpScale() : config.pulseDownScale()) / 100f, true));
 	}
 
 	void cancel(int slot)
@@ -154,7 +179,8 @@ class InventoryFadeIn
 		}
 
 		final Fade fade = fades.get(slot.getIndex());
-		if (fade == null || fade.itemId != slot.getItemId())
+		if (fade == null || fade.itemId != slot.getItemId()
+			|| (fade.quantity != ANY_QUANTITY && fade.quantity != slot.getItemQuantity()))
 		{
 			return;
 		}
@@ -250,12 +276,27 @@ class InventoryFadeIn
 			// The overlay draws both effects, so the native sprite stays hidden until they have both finished
 			final float startAlpha = 1f - fade.startOpacity / (float) HIDDEN;
 			final float alpha = fade.fadeDuration == 0 ? 1f : startAlpha + (1f - startAlpha) * easing.apply(elapsed / (float) fade.fadeDuration);
-			final float scale = fade.scaleDuration == 0 ? 1f : fade.startScale + (1f - fade.startScale) * easing.apply(elapsed / (float) fade.scaleDuration);
 			fade.applied = HIDDEN;
-			scaleIn.show(slot, fade.sprite, scale, alpha);
+			scaleIn.show(slot, fade.sprite, scaleAt(fade, elapsed, easing), alpha);
 		}
 		slot.setOpacity(fade.applied);
 		return false;
+	}
+
+	private static float scaleAt(Fade fade, long elapsed, Easing easing)
+	{
+		if (fade.scaleDuration == 0)
+		{
+			return 1f;
+		}
+
+		final float progress = elapsed / (float) fade.scaleDuration;
+		if (fade.pulse)
+		{
+			// Out to the peak and back, so the animation starts and ends at full size
+			return 1f + (fade.scale - 1f) * easing.apply(1f - Math.abs(2f * progress - 1f));
+		}
+		return fade.scale + (1f - fade.scale) * easing.apply(progress);
 	}
 
 	/** A dragged slot is drawn natively at the cursor, so it must not be hidden. */

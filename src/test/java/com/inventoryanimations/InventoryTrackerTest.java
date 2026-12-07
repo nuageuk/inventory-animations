@@ -68,6 +68,62 @@ public class InventoryTrackerTest
 	}
 
 	@Test
+	public void stackGrowthIsReportedAsIncreased()
+	{
+		final InventoryTracker.Changes changes = tracker.update(inventory(SHARK, 1, SHARK, 1, -1, 0, -1, 0, COINS, 150));
+
+		assertEquals(Arrays.asList(4), changes.increased);
+		assertTrue(changes.decreased.isEmpty());
+	}
+
+	@Test
+	public void stackShrinkageIsReportedAsDecreased()
+	{
+		final InventoryTracker.Changes changes = tracker.update(inventory(SHARK, 1, SHARK, 1, -1, 0, -1, 0, COINS, 40));
+
+		assertEquals(Arrays.asList(4), changes.decreased);
+		assertTrue(changes.increased.isEmpty());
+	}
+
+	@Test
+	public void unchangedQuantityIsNeitherIncreasedNorDecreased()
+	{
+		final InventoryTracker.Changes changes = tracker.update(inventory(SHARK, 1, SHARK, 1, -1, 0, -1, 0, COINS, 100));
+
+		assertTrue(changes.increased.isEmpty());
+		assertTrue(changes.decreased.isEmpty());
+	}
+
+	@Test
+	public void appearancesRemovalsAndReplacementsAreNotQuantityChanges()
+	{
+		// Slot 0 is emptied, slot 2 gains a lobster, and slot 4 swaps its coins for a lobster
+		final InventoryTracker.Changes changes = tracker.update(inventory(-1, 0, SHARK, 1, LOBSTER, 1, -1, 0, LOBSTER, 1));
+
+		assertTrue(changes.increased.isEmpty());
+		assertTrue(changes.decreased.isEmpty());
+	}
+
+	@Test
+	public void movesAreNotQuantityChanges()
+	{
+		final InventoryTracker.Changes changes = tracker.update(inventory(SHARK, 1, -1, 0, SHARK, 1, -1, 0, COINS, 100));
+
+		assertTrue(changes.increased.isEmpty());
+		assertTrue(changes.decreased.isEmpty());
+	}
+
+	@Test
+	public void baselineSnapshotReportsNoQuantityChanges()
+	{
+		final InventoryTracker fresh = new InventoryTracker();
+		final InventoryTracker.Changes changes = fresh.update(inventory(COINS, 5));
+
+		assertTrue(changes.increased.isEmpty());
+		assertTrue(changes.decreased.isEmpty());
+	}
+
+	@Test
 	public void snapshotAfterResetIsBaseline()
 	{
 		tracker.reset();

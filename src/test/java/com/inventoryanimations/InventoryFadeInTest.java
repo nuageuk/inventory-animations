@@ -30,6 +30,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import net.runelite.api.Client;
+import net.runelite.api.Item;
 import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.widgets.Widget;
 import org.junit.Before;
@@ -45,6 +46,7 @@ import static org.mockito.Mockito.CALLS_REAL_METHODS;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -146,7 +148,12 @@ public class InventoryFadeInTest
 
 	private void verifyShown(float scale, float alpha)
 	{
-		verify(scaleIn).show(eq(slot), eq(sprite), floatThat(value -> Math.abs(value - scale) < 0.001f),
+		verifyShown(1, scale, alpha);
+	}
+
+	private void verifyShown(int times, float scale, float alpha)
+	{
+		verify(scaleIn, times(times)).show(eq(slot), eq(sprite), floatThat(value -> Math.abs(value - scale) < 0.001f),
 			floatThat(value -> Math.abs(value - alpha) < 0.001f));
 	}
 
@@ -330,6 +337,188 @@ public class InventoryFadeInTest
 
 		assertEquals(255, opacity.get());
 		verify(scaleIn, never()).show(eq(slot), eq(sprite), anyFloat(), anyFloat());
+	}
+
+	/** Registers a pulse and draws the slot as the client does once it shows the new quantity. */
+	private void pulseAndDraw(boolean increase, int quantity, long now)
+	{
+		when(slot.getItemQuantity()).thenReturn(quantity);
+		when(scaleIn.sprite(slot)).thenReturn(sprite);
+		scalingFadeIn.pulse(SLOT, new Item(ITEM, quantity), increase, now);
+		scalingFadeIn.onSlotDrawn(slot, now);
+	}
+
+	@Test
+	public void growingStackPulsesOutToPeakScaleAndBackToFullSize()
+	{
+		pulseAndDraw(true, 100, 0);
+		assertEquals(255, opacity.get());
+		verifyShown(1f, 1f);
+
+		scalingFadeIn.update(DURATION_NANOS / 4);
+		scalingFadeIn.update(DURATION_NANOS / 2);
+		scalingFadeIn.update(DURATION_NANOS * 3 / 4);
+
+		verifyShown(2, 1.075f, 1f);
+		verifyShown(1.15f, 1f);
+
+		scalingFadeIn.update(DURATION_NANOS);
+		assertEquals(0, opacity.get());
+		verify(scaleIn).remove(SLOT);
+	}
+
+	@Test
+	public void shrinkingStackPulsesInToLowestScaleAndBackToFullSize()
+	{
+		pulseAndDraw(false, 40, 0);
+
+		scalingFadeIn.update(DURATION_NANOS / 2);
+		verifyShown(0.85f, 1f);
+
+		scalingFadeIn.update(DURATION_NANOS);
+		assertEquals(0, opacity.get());
+		verify(scaleIn).remove(SLOT);
+	}
+
+	@Test
+	public void pulseStaysPendingUntilTheSlotShowsTheNewQuantity()
+	{
+		when(slot.getItemQuantity()).thenReturn(50);
+		when(scaleIn.sprite(slot)).thenReturn(sprite);
+		scalingFadeIn.pulse(SLOT, new Item(ITEM, 100), true, 0);
+
+		scalingFadeIn.onSlotDrawn(slot, 0);
+		scalingFadeIn.update(DURATION_NANOS / 2);
+
+		assertEquals(0, opacity.get());
+		verify(scaleIn, never()).sprite(slot);
+
+		when(slot.getItemQuantity()).thenReturn(100);
+		scalingFadeIn.onSlotDrawn(slot, DURATION_NANOS);
+
+		assertEquals(255, opacity.get());
+		verify(scaleIn).sprite(slot);
+	}
+
+	@Test
+	public void pulseUsesConfiguredDurationAndPeakScale()
+	{
+		doReturn(300).when(config).pulseUpDuration();
+		doReturn(120).when(config).pulseUpScale();
+		pulseAndDraw(true, 100, 0);
+
+		scalingFadeIn.update(150 * MS);
+		verifyShown(1.2f, 1f);
+
+		scalingFadeIn.update(300 * MS);
+		assertEquals(0, opacity.get());
+	}
+
+	@Test
+	public void pulseAppliesTheConfiguredEasing()
+	{
+		doReturn(Easing.EASE_IN_CUBIC).when(config).easing();
+		pulseAndDraw(true, 100, 0);
+
+		// A quarter of the way through is halfway to the peak, which cubic ease-in has only reached 1/8 of
+		scalingFadeIn.update(DURATION_NANOS / 4);
+
+		verifyShown(1.01875f, 1f);
+	}
+
+	@Test
+	public void disabledPulsesDoNotAnimate()
+	{
+		doReturn(false).when(config).pulseUp();
+		doReturn(false).when(config).pulseDown();
+
+		pulseAndDraw(true, 100, 0);
+		pulseAndDraw(false, 40, 0);
+
+		assertEquals(0, opacity.get());
+		verify(scaleIn, never()).sprite(slot);
+	}
+
+	@Test
+	public void eachPulseDirectionCanBeDisabledIndependently()
+	{
+		doReturn(false).when(config).pulseUp();
+
+		pulseAndDraw(false, 40, 0);
+
+		assertEquals(255, opacity.get());
+	}
+
+	@Test
+	public void pulseWithoutAnOverlayDoesNothing()
+	{
+		when(slot.getItemQuantity()).thenReturn(100);
+
+		fadeIn.pulse(SLOT, new Item(ITEM, 100), true, 0);
+		fadeIn.onSlotDrawn(slot, 0);
+		fadeIn.update(DURATION_NANOS / 2);
+
+		verify(slot, never()).setOpacity(anyInt());
+	}
+
+	@Test
+	public void pulseDoesNotHideTheSlotWhenTheSpriteIsNotReady()
+	{
+		when(slot.getItemQuantity()).thenReturn(100);
+		when(scaleIn.sprite(slot)).thenReturn(null);
+
+		scalingFadeIn.pulse(SLOT, new Item(ITEM, 100), true, 0);
+		scalingFadeIn.onSlotDrawn(slot, 0);
+		scalingFadeIn.update(DURATION_NANOS / 2);
+
+		verify(slot, never()).setOpacity(anyInt());
+		verify(scaleIn, never()).show(eq(slot), eq(sprite), anyFloat(), anyFloat());
+	}
+
+	@Test
+	public void laterPulseReplacesTheOneInProgress()
+	{
+		pulseAndDraw(true, 100, 0);
+		scalingFadeIn.update(DURATION_NANOS / 4);
+
+		when(slot.getItemQuantity()).thenReturn(90);
+		scalingFadeIn.pulse(SLOT, new Item(ITEM, 90), false, DURATION_NANOS / 4);
+
+		assertEquals(0, opacity.get());
+		verify(scaleIn).remove(SLOT);
+
+		scalingFadeIn.onSlotDrawn(slot, DURATION_NANOS / 4);
+		assertEquals(255, opacity.get());
+		verify(scaleIn, times(2)).sprite(slot);
+
+		scalingFadeIn.update(DURATION_NANOS / 4 + DURATION_NANOS / 2);
+		verifyShown(0.85f, 1f);
+	}
+
+	@Test
+	public void changingPulseSettingsDoesNotAffectAPulseInProgress()
+	{
+		pulseAndDraw(true, 100, 0);
+
+		doReturn(false).when(config).pulseUp();
+		doReturn(600).when(config).pulseUpDuration();
+		doReturn(100).when(config).pulseUpScale();
+		scalingFadeIn.update(DURATION_NANOS / 2);
+
+		verifyShown(1.15f, 1f);
+	}
+
+	@Test
+	public void draggedPulsingSlotIsRestoredInsteadOfHidden()
+	{
+		pulseAndDraw(true, 100, 0);
+		when(client.isDraggingWidget()).thenReturn(true);
+		when(client.getDraggedWidget()).thenReturn(slot);
+
+		scalingFadeIn.update(DURATION_NANOS / 2);
+
+		assertEquals(0, opacity.get());
+		verify(scaleIn).remove(SLOT);
 	}
 
 	@Test

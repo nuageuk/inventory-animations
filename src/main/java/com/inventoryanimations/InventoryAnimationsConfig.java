@@ -65,6 +65,20 @@ public interface InventoryAnimationsConfig extends Config
 	)
 	String SCALE_OUT_SECTION = "scaleOutSection";
 
+	@ConfigSection(
+		name = "Stack increase pulse",
+		description = "Stacks that gain items",
+		position = 5
+	)
+	String PULSE_UP_SECTION = "pulseUpSection";
+
+	@ConfigSection(
+		name = "Stack decrease pulse",
+		description = "Stacks that lose items",
+		position = 6
+	)
+	String PULSE_DOWN_SECTION = "pulseDownSection";
+
 	@ConfigItem(
 		keyName = "easing",
 		name = "Easing",
@@ -234,5 +248,86 @@ public interface InventoryAnimationsConfig extends Config
 	default int scaleOutEnd()
 	{
 		return 65;
+	}
+
+	@ConfigItem(
+		keyName = "pulseUp",
+		name = "Enabled",
+		description = "Briefly grow a stack when its quantity increases",
+		section = PULSE_UP_SECTION,
+		position = 0
+	)
+	default boolean pulseUp()
+	{
+		return true;
+	}
+
+	@Range(min = 50, max = 600)
+	@Units(Units.MILLISECONDS)
+	@ConfigItem(
+		keyName = "pulseUpDuration",
+		name = "Duration",
+		description = "How long the pulse lasts",
+		section = PULSE_UP_SECTION,
+		position = 1
+	)
+	default int pulseUpDuration()
+	{
+		return 150;
+	}
+
+	// Inventory slots are 36x32 pixels on a 42x36 grid, so this stays clear of neighbouring items
+	@Range(min = 100, max = 120)
+	@Units(Units.PERCENT)
+	@ConfigItem(
+		keyName = "pulseUpScale",
+		name = "Peak scale",
+		description = "How large the stack is, compared with its full size, at the peak of the pulse",
+		section = PULSE_UP_SECTION,
+		position = 2
+	)
+	default int pulseUpScale()
+	{
+		return 115;
+	}
+
+	@ConfigItem(
+		keyName = "pulseDown",
+		name = "Enabled",
+		description = "Briefly shrink a stack when its quantity decreases",
+		section = PULSE_DOWN_SECTION,
+		position = 0
+	)
+	default boolean pulseDown()
+	{
+		return true;
+	}
+
+	@Range(min = 50, max = 600)
+	@Units(Units.MILLISECONDS)
+	@ConfigItem(
+		keyName = "pulseDownDuration",
+		name = "Duration",
+		description = "How long the pulse lasts",
+		section = PULSE_DOWN_SECTION,
+		position = 1
+	)
+	default int pulseDownDuration()
+	{
+		return 150;
+	}
+
+	@Range(min = 50, max = 100)
+	@Units(Units.PERCENT)
+	@ConfigItem(
+		keyName = "pulseDownScale",
+		name = "Lowest scale",
+		description = "How large the stack is, compared with its full size, at the bottom of the pulse",
+		section = PULSE_DOWN_SECTION,
+		position = 2
+	)
+	default int pulseDownScale()
+	{
+		return 85;
 	}
 }
