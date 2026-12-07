@@ -26,7 +26,6 @@
 package com.inventoryanimations;
 
 import java.awt.AlphaComposite;
-import java.awt.Composite;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
@@ -39,19 +38,24 @@ final class SlotSprite
 	{
 	}
 
-	/** Draws the image centred within the bounds at the given scale and opacity, leaving the graphics as they were. */
+	/**
+	 * Draws the image centred within the bounds at the given scale and opacity.
+	 * It draws with a copy of the graphics, so that the caller's settings are never changed.
+	 */
 	static void draw(Graphics2D graphics, BufferedImage image, Rectangle bounds, float scale, float alpha)
 	{
-		final Object interpolation = graphics.getRenderingHint(RenderingHints.KEY_INTERPOLATION);
-		final Composite composite = graphics.getComposite();
 		final int width = Math.round(image.getWidth() * scale);
 		final int height = Math.round(image.getHeight() * scale);
-		graphics.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
-		graphics.setComposite(AlphaComposite.SrcOver.derive(alpha));
-		graphics.drawImage(image, bounds.x + (bounds.width - width) / 2, bounds.y + (bounds.height - height) / 2, width, height, null);
-		graphics.setComposite(composite);
-		// A graphics with no hint set reports null, which cannot be set back; its default is nearest neighbour
-		graphics.setRenderingHint(RenderingHints.KEY_INTERPOLATION,
-			interpolation == null ? RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR : interpolation);
+		final Graphics2D copy = (Graphics2D) graphics.create();
+		try
+		{
+			copy.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+			copy.setComposite(AlphaComposite.SrcOver.derive(alpha));
+			copy.drawImage(image, bounds.x + (bounds.width - width) / 2, bounds.y + (bounds.height - height) / 2, width, height, null);
+		}
+		finally
+		{
+			copy.dispose();
+		}
 	}
 }

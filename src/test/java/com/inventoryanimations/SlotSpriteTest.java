@@ -25,12 +25,16 @@
  */
 package com.inventoryanimations;
 
+import java.awt.AlphaComposite;
+import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
+import java.awt.geom.AffineTransform;
 import java.awt.image.BufferedImage;
 import org.junit.Test;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
 
 public class SlotSpriteTest
 {
@@ -49,29 +53,59 @@ public class SlotSpriteTest
 		return image;
 	}
 
+	private final BufferedImage canvas = new BufferedImage(50, 40, BufferedImage.TYPE_INT_ARGB);
+	private final Graphics2D graphics = canvas.createGraphics();
+
 	@Test
 	public void drawsOnGraphicsWithNoInterpolationHintSet()
 	{
-		final BufferedImage canvas = new BufferedImage(50, 40, BufferedImage.TYPE_INT_ARGB);
-		final Graphics2D graphics = canvas.createGraphics();
+		// The client's graphics carry no interpolation hint, which cannot be set back once changed
+		assertNull(graphics.getRenderingHint(RenderingHints.KEY_INTERPOLATION));
 
-		// The client's graphics carry no interpolation hint, and restoring "no hint" is not a valid setting
 		SlotSprite.draw(graphics, solid(RED), new Rectangle(0, 0, 36, 32), 1f, 1f);
 
 		assertEquals(RED, canvas.getRGB(18, 16));
 	}
 
 	@Test
-	public void leavesTheGraphicsAsItFoundThem()
+	public void leavesAnAbsentInterpolationHintAbsent()
 	{
-		final BufferedImage canvas = new BufferedImage(50, 40, BufferedImage.TYPE_INT_ARGB);
-		final Graphics2D graphics = canvas.createGraphics();
+		SlotSprite.draw(graphics, solid(RED), new Rectangle(0, 0, 36, 32), 0.5f, 0.5f);
+
+		assertNull(graphics.getRenderingHint(RenderingHints.KEY_INTERPOLATION));
+	}
+
+	@Test
+	public void leavesEveryGraphicsSettingAsItFoundThem()
+	{
 		graphics.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
-		final Object composite = graphics.getComposite();
+		graphics.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+		graphics.setComposite(AlphaComposite.SrcOver.derive(0.25f));
+		graphics.setColor(Color.GREEN);
+		graphics.setClip(new Rectangle(2, 2, 40, 30));
+		graphics.translate(1, 1);
+		final RenderingHints hints = (RenderingHints) graphics.getRenderingHints().clone();
+		final AffineTransform transform = graphics.getTransform();
+		final Rectangle clip = graphics.getClipBounds();
 
 		SlotSprite.draw(graphics, solid(RED), new Rectangle(0, 0, 36, 32), 0.5f, 0.5f);
 
-		assertEquals(RenderingHints.VALUE_INTERPOLATION_BICUBIC, graphics.getRenderingHint(RenderingHints.KEY_INTERPOLATION));
-		assertEquals(composite, graphics.getComposite());
+		assertEquals(hints, graphics.getRenderingHints());
+		assertEquals(AlphaComposite.SrcOver.derive(0.25f), graphics.getComposite());
+		assertEquals(Color.GREEN, graphics.getColor());
+		assertEquals(clip, graphics.getClipBounds());
+		assertEquals(transform, graphics.getTransform());
+	}
+
+	@Test
+	public void drawsTheImageCentredAtTheGivenScale()
+	{
+		SlotSprite.draw(graphics, solid(RED), new Rectangle(0, 0, 36, 32), 0.5f, 1f);
+
+		// 36x32 at half size is 18x16, which sits 9 and 8 pixels in from the bounds
+		assertEquals(RED, canvas.getRGB(9, 8));
+		assertEquals(RED, canvas.getRGB(26, 23));
+		assertEquals(0, canvas.getRGB(8, 8));
+		assertEquals(0, canvas.getRGB(27, 24));
 	}
 }

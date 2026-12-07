@@ -80,6 +80,7 @@ public class InventoryFadeOutOverlayTest
 	public void setUp()
 	{
 		doReturn(Easing.LINEAR).when(config).easing();
+		when(graphics.create()).thenReturn(graphics);
 		when(client.getWidget(InterfaceID.Inventory.ITEMS)).thenReturn(items);
 		when(items.getChild(SLOT)).thenReturn(slot);
 		when(slot.getBounds()).thenReturn(new Rectangle(40, 60, 36, 32));
@@ -105,7 +106,7 @@ public class InventoryFadeOutOverlayTest
 
 		final ArgumentCaptor<Composite> alpha = ArgumentCaptor.forClass(Composite.class);
 		verify(graphics, atLeastOnce()).setComposite(alpha.capture());
-		final float middle = ((AlphaComposite) alpha.getAllValues().get(2)).getAlpha();
+		final float middle = ((AlphaComposite) alpha.getAllValues().get(1)).getAlpha();
 		// Linear would give half the starting alpha; cubic ease-in has only faded by 1/8
 		assertEquals(START_ALPHA * 7 / 8, middle, 0.001f);
 	}
@@ -186,7 +187,7 @@ public class InventoryFadeOutOverlayTest
 		overlay.render(graphics, T0 + DURATION_NANOS / 2);
 
 		verify(graphics, times(2)).drawImage(image, 40, 60, 36, 32, null);
-		assertEquals(START_ALPHA / 2, alphaAt(2), 0.001f);
+		assertEquals(START_ALPHA / 2, alphaAt(1), 0.001f);
 	}
 
 	@Test
@@ -202,7 +203,7 @@ public class InventoryFadeOutOverlayTest
 		verifyDrawn(2);
 		verify(graphics).drawImage(image, 43, 63, 30, 26, null);
 		assertEquals(1f, alphaAt(0), 0.001f);
-		assertEquals(1f, alphaAt(2), 0.001f);
+		assertEquals(1f, alphaAt(1), 0.001f);
 	}
 
 	@Test
@@ -234,7 +235,7 @@ public class InventoryFadeOutOverlayTest
 		overlay.render(graphics, T0 + 200 * MS);
 
 		verifyDrawn(2);
-		assertEquals(0f, alphaAt(2), 0.001f);
+		assertEquals(0f, alphaAt(1), 0.001f);
 	}
 
 	@Test
@@ -263,7 +264,7 @@ public class InventoryFadeOutOverlayTest
 
 		verifyDrawn(2);
 		assertEquals(0.8f, alphaAt(0), 0.001f);
-		assertEquals(0.4f, alphaAt(2), 0.001f);
+		assertEquals(0.4f, alphaAt(1), 0.001f);
 	}
 
 	@Test
@@ -279,7 +280,7 @@ public class InventoryFadeOutOverlayTest
 		overlay.render(graphics, T0 + DURATION_NANOS + MS);
 
 		verifyDrawn(2);
-		assertEquals(START_ALPHA / 2, alphaAt(2), 0.001f);
+		assertEquals(START_ALPHA / 2, alphaAt(1), 0.001f);
 	}
 
 	@Test
@@ -294,7 +295,7 @@ public class InventoryFadeOutOverlayTest
 		final ArgumentCaptor<Composite> alpha = ArgumentCaptor.forClass(Composite.class);
 		verify(graphics, atLeastOnce()).setComposite(alpha.capture());
 		final float first = ((AlphaComposite) alpha.getAllValues().get(0)).getAlpha();
-		final float middle = ((AlphaComposite) alpha.getAllValues().get(2)).getAlpha();
+		final float middle = ((AlphaComposite) alpha.getAllValues().get(1)).getAlpha();
 		assertEquals(START_ALPHA, first, 0.001f);
 		assertTrue(middle > 0 && middle < first);
 	}
