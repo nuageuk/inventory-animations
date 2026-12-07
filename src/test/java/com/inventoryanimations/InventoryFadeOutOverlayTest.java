@@ -34,6 +34,7 @@ import net.runelite.api.Client;
 import net.runelite.api.Item;
 import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.widgets.Widget;
+import net.runelite.client.callback.ClientThread;
 import net.runelite.client.game.ItemManager;
 import net.runelite.client.util.AsyncBufferedImage;
 import org.junit.Before;
@@ -114,6 +115,52 @@ public class InventoryFadeOutOverlayTest
 		final ArgumentCaptor<Composite> alpha = ArgumentCaptor.forClass(Composite.class);
 		verify(graphics, atLeastOnce()).setComposite(alpha.capture());
 		return ((AlphaComposite) alpha.getAllValues().get(draw)).getAlpha();
+	}
+
+	private static AsyncBufferedImage solid(int argb)
+	{
+		final AsyncBufferedImage solid = new AsyncBufferedImage(mock(ClientThread.class), 36, 32, BufferedImage.TYPE_INT_ARGB);
+		for (int y = 0; y < solid.getHeight(); y++)
+		{
+			for (int x = 0; x < solid.getWidth(); x++)
+			{
+				solid.setRGB(x, y, argb);
+			}
+		}
+		return solid;
+	}
+
+	/** Removes two items at once and draws both ghosts on a real canvas, the way several items leave in one update. */
+	private void assertBothGhostsAreDrawn(int firstSlot, int firstItem, int secondSlot, int secondItem)
+	{
+		final int red = 0xFFFF0000;
+		final int blue = 0xFF0000FF;
+		final Widget other = mock(Widget.class);
+		when(items.getChild(9)).thenReturn(other);
+		when(other.getBounds()).thenReturn(new Rectangle(140, 60, 36, 32));
+		when(other.isHidden()).thenReturn(true);
+		when(itemManager.getImage(eq(firstItem), anyInt(), anyBoolean())).thenReturn(solid(red));
+		when(itemManager.getImage(eq(secondItem), anyInt(), anyBoolean())).thenReturn(solid(blue));
+		final BufferedImage canvas = new BufferedImage(300, 120, BufferedImage.TYPE_INT_ARGB);
+
+		overlay.add(firstSlot, new Item(firstItem, 1), T0);
+		overlay.add(secondSlot, new Item(secondItem, 1), T0);
+		overlay.render(canvas.createGraphics(), T0);
+
+		assertEquals(red, canvas.getRGB(firstSlot == SLOT ? 58 : 158, 76));
+		assertEquals(blue, canvas.getRGB(secondSlot == SLOT ? 58 : 158, 76));
+	}
+
+	@Test
+	public void drawsEveryGhostWhenSeveralItemsLeaveAtOnce()
+	{
+		assertBothGhostsAreDrawn(SLOT, SHARK.getId(), 9, 379);
+	}
+
+	@Test
+	public void drawsEveryGhostWhateverTheirOrder()
+	{
+		assertBothGhostsAreDrawn(9, SHARK.getId(), SLOT, 379);
 	}
 
 	@Test
