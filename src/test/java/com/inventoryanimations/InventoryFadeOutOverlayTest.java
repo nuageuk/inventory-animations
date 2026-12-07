@@ -27,6 +27,7 @@ package com.inventoryanimations;
 
 import java.awt.AlphaComposite;
 import java.awt.Composite;
+import java.awt.Dimension;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
@@ -36,6 +37,7 @@ import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.widgets.Widget;
 import net.runelite.client.callback.ClientThread;
 import net.runelite.client.game.ItemManager;
+import net.runelite.client.ui.overlay.Overlay;
 import net.runelite.client.util.AsyncBufferedImage;
 import org.junit.Before;
 import org.mockito.ArgumentCaptor;
@@ -162,6 +164,81 @@ public class InventoryFadeOutOverlayTest
 	public void drawsEveryGhostWhateverTheirOrder()
 	{
 		assertBothGhostsAreDrawn(9, SHARK.getId(), SLOT, 379);
+	}
+
+	/** Opens the bank, whose neighbouring slots show the empty slot item rather than being hidden. */
+	private Widget openBank(int shownItemId)
+	{
+		final Widget bankside = mock(Widget.class);
+		final Widget side = mock(Widget.class);
+		when(client.getWidget(InterfaceID.Bankside.ITEMS)).thenReturn(bankside);
+		when(bankside.getChild(SLOT)).thenReturn(side);
+		when(side.getBounds()).thenReturn(new Rectangle(40, 60, 36, 32));
+		when(side.isHidden()).thenReturn(false);
+		when(side.getItemId()).thenReturn(shownItemId);
+		return side;
+	}
+
+	@Test
+	public void drawsGhostBesideTheBankOnceTheSlotShowsTheEmptySlotItem()
+	{
+		final Widget side = openBank(SHARK.getId());
+		overlay.add(SLOT, SHARK, T0);
+
+		overlay.render(graphics, T0);
+		verifyDrawn(0);
+
+		when(side.getItemId()).thenReturn(6512);
+		overlay.render(graphics, T0 + MS);
+		overlay.render(graphics, T0 + DURATION_NANOS / 2);
+
+		verifyDrawn(2);
+	}
+
+	@Test
+	public void stopsDrawingGhostBesideTheBankWhenTheSlotReceivesAnItem()
+	{
+		final Widget side = openBank(6512);
+		overlay.add(SLOT, SHARK, T0);
+		overlay.render(graphics, T0);
+
+		when(side.getItemId()).thenReturn(379);
+		overlay.render(graphics, T0 + MS);
+		overlay.render(graphics, T0 + 2 * MS);
+
+		verifyDrawn(1);
+	}
+
+	@Test
+	public void ignoresTheInventoryWhileTheBankIsOpen()
+	{
+		openBank(6512);
+		overlay.add(SLOT, SHARK, T0);
+
+		overlay.render(graphics, T0);
+
+		// Only the slot beside the bank is drawn on; the hidden inventory slot is never consulted
+		verify(slot, never()).getBounds();
+	}
+
+	@Test
+	public void isDrawnAfterBothInventoryInterfaces()
+	{
+		final Overlay expected = new Overlay()
+		{
+			{
+				drawAfterInterface(InterfaceID.INVENTORY);
+				drawAfterInterface(InterfaceID.BANKSIDE);
+			}
+
+			@Override
+			public Dimension render(Graphics2D graphics)
+			{
+				return null;
+			}
+		};
+
+		assertEquals(expected.getDrawHooks(), overlay.getDrawHooks());
 	}
 
 	@Test

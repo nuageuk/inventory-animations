@@ -94,6 +94,7 @@ class InventoryFadeOutOverlay extends Overlay
 		setPosition(OverlayPosition.DYNAMIC);
 		setLayer(OverlayLayer.MANUAL);
 		drawAfterInterface(InterfaceID.INVENTORY);
+		drawAfterInterface(InterfaceID.BANKSIDE);
 	}
 
 	/** Registers a ghost for an item that has just left a slot; it is drawn once the slot is redrawn empty. */
@@ -137,7 +138,7 @@ class InventoryFadeOutOverlay extends Overlay
 			return;
 		}
 
-		final Widget items = client.getWidget(InterfaceID.Inventory.ITEMS);
+		final Widget items = InventorySlots.active(client);
 		for (Iterator<Map.Entry<Integer, Ghost>> it = ghosts.entrySet().iterator(); it.hasNext(); )
 		{
 			final Map.Entry<Integer, Ghost> entry = it.next();
@@ -149,7 +150,7 @@ class InventoryFadeOutOverlay extends Overlay
 				continue;
 			}
 
-			if (!slot.isHidden())
+			if (!InventorySlots.isEmpty(slot))
 			{
 				// The slot has not been redrawn as empty yet, so the item is still drawn natively
 				continue;
@@ -171,7 +172,7 @@ class InventoryFadeOutOverlay extends Overlay
 		}
 
 		// A slot that is no longer empty has received something new
-		return slot.isHidden() && now - ghost.start < ghost.duration;
+		return InventorySlots.isEmpty(slot) && now - ghost.start < ghost.duration;
 	}
 
 	private void draw(Graphics2D graphics, Ghost ghost, Rectangle bounds, long elapsed)

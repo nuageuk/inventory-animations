@@ -173,31 +173,41 @@ class InventoryFadeIn
 	/** Call when the client has just drawn an inventory slot; begins or reapplies that slot's fade. */
 	void onSlotDrawn(Widget slot, long now)
 	{
-		if (slot == null || slot.getParentId() != InterfaceID.Inventory.ITEMS)
+		if (slot == null || !InventorySlots.isSlot(slot))
 		{
 			return;
 		}
 
 		final Fade fade = fades.get(slot.getIndex());
-		if (fade == null || fade.itemId != slot.getItemId()
-			|| (fade.quantity != ANY_QUANTITY && fade.quantity != slot.getItemQuantity()))
+		if (fade == null || !matches(fade, slot))
 		{
 			return;
 		}
 
 		if (!fade.begun)
 		{
-			fade.begun = true;
-			fade.start = now;
-			// The native sprite is only suppressed if there is a replacement ready to draw; otherwise this only fades
-			fade.sprite = fade.scaleDuration == 0 ? null : scaleIn.sprite(slot);
-			fade.duration = fade.sprite == null ? fade.fadeDuration : Math.max(fade.fadeDuration, fade.scaleDuration);
+			begin(fade, slot, now);
 		}
 
 		if (step(fade, slot, !slot.isHidden(), now))
 		{
 			fades.remove(slot.getIndex());
 		}
+	}
+
+	/** Whether the slot shows what the fade is waiting for, so that it is not drawn from stale contents. */
+	private static boolean matches(Fade fade, Widget slot)
+	{
+		return fade.itemId == slot.getItemId() && (fade.quantity == ANY_QUANTITY || fade.quantity == slot.getItemQuantity());
+	}
+
+	private void begin(Fade fade, Widget slot, long now)
+	{
+		fade.begun = true;
+		fade.start = now;
+		// The native sprite is only suppressed if there is a replacement ready to draw; otherwise this only fades
+		fade.sprite = fade.scaleDuration == 0 ? null : scaleIn.sprite(slot);
+		fade.duration = fade.sprite == null ? fade.fadeDuration : Math.max(fade.fadeDuration, fade.scaleDuration);
 	}
 
 	/** Advances every begun fade; call each frame before widgets are drawn. */
@@ -208,22 +218,31 @@ class InventoryFadeIn
 			return;
 		}
 
-		final Widget items = client.getWidget(InterfaceID.Inventory.ITEMS);
+		final Widget items = InventorySlots.active(client);
 		final boolean visible = items != null && !items.isHidden();
 		for (Iterator<Map.Entry<Integer, Fade>> it = fades.entrySet().iterator(); it.hasNext(); )
 		{
 			final Map.Entry<Integer, Fade> entry = it.next();
 			final Fade fade = entry.getValue();
+			final Widget slot = items == null ? null : items.getChild(entry.getKey());
 			if (!fade.begun)
 			{
 				if (!visible || now - fade.registered > PENDING_TIMEOUT_NANOS)
 				{
 					it.remove();
 				}
+				else if (slot != null && slot.getParentId() == InterfaceID.Bankside.ITEMS && matches(fade, slot))
+				{
+					// The inventory script does not announce redraws beside the bank, so bind once the slot shows its item
+					begin(fade, slot, now);
+					if (step(fade, slot, !slot.isHidden(), now))
+					{
+						it.remove();
+					}
+				}
 				continue;
 			}
 
-			final Widget slot = items == null ? null : items.getChild(entry.getKey());
 			if (slot == null)
 			{
 				// The widgets have been torn down, so there is nothing left to restore
@@ -231,6 +250,12 @@ class InventoryFadeIn
 				{
 					scaleIn.remove(entry.getKey());
 				}
+				it.remove();
+			}
+			else if (fade.widget.getParentId() != slot.getParentId())
+			{
+				// The slots on screen have moved between the inventory and the bank, so put this one back as it was
+				restore(fade);
 				it.remove();
 			}
 			else if (step(fade, slot, visible, now))

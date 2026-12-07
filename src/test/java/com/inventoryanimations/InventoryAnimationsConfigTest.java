@@ -42,6 +42,12 @@ public class InventoryAnimationsConfigTest
 	}
 
 	@Test
+	public void defaultsToAnimatingWhileBanking()
+	{
+		assertTrue(config.animateWhileBanking());
+	}
+
+	@Test
 	public void defaultsToFadingInFromInvisible()
 	{
 		assertTrue(config.fadeIn());

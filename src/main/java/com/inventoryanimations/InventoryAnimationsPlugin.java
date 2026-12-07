@@ -36,6 +36,9 @@ import net.runelite.api.events.BeforeRender;
 import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.ItemContainerChanged;
 import net.runelite.api.events.ScriptPostFired;
+import net.runelite.api.events.WidgetClosed;
+import net.runelite.api.events.WidgetLoaded;
+import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.gameval.InventoryID;
 import net.runelite.client.callback.ClientThread;
 import net.runelite.client.config.ConfigManager;
@@ -103,8 +106,7 @@ public class InventoryAnimationsPlugin extends Plugin
 		clientThread.invoke(() ->
 		{
 			tracker.reset();
-			fadeIn.restoreAll();
-			fadeOut.clear();
+			clearAnimations();
 		});
 	}
 
@@ -116,9 +118,33 @@ public class InventoryAnimationsPlugin extends Plugin
 		if (state != GameState.LOGGED_IN && state != GameState.LOADING)
 		{
 			tracker.reset();
-			fadeIn.restoreAll();
-			fadeOut.clear();
+			clearAnimations();
 		}
+	}
+
+	@Subscribe
+	public void onWidgetLoaded(WidgetLoaded event)
+	{
+		// The slots on screen are about to move between the inventory and the bank, so nothing under way can be kept
+		if (event.getGroupId() == InterfaceID.BANKSIDE)
+		{
+			clearAnimations();
+		}
+	}
+
+	@Subscribe
+	public void onWidgetClosed(WidgetClosed event)
+	{
+		if (event.getGroupId() == InterfaceID.BANKSIDE)
+		{
+			clearAnimations();
+		}
+	}
+
+	private void clearAnimations()
+	{
+		fadeIn.restoreAll();
+		fadeOut.clear();
 	}
 
 	@Subscribe
@@ -131,6 +157,11 @@ public class InventoryAnimationsPlugin extends Plugin
 
 		final Item[] items = event.getItemContainer().getItems();
 		final InventoryTracker.Changes changes = tracker.update(items);
+		if (!config.animateWhileBanking() && InventorySlots.isBanking(client))
+		{
+			return;
+		}
+
 		final long now = System.nanoTime();
 		for (int slot : changes.changed)
 		{

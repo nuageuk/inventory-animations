@@ -37,6 +37,17 @@ public interface InventoryAnimationsConfig extends Config
 {
 	String GROUP = "inventoryanimations";
 
+	@ConfigItem(
+		keyName = "animateWhileBanking",
+		name = "Animate while banking",
+		description = "Also animate the inventory beside the bank. The bank's own items are never animated",
+		position = 1
+	)
+	default boolean animateWhileBanking()
+	{
+		return true;
+	}
+
 	@ConfigSection(
 		name = "Fade in",
 		description = "Items appearing in the inventory",

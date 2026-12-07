@@ -25,11 +25,14 @@
  */
 package com.inventoryanimations;
 
+import java.awt.Dimension;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
+import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.widgets.Widget;
 import net.runelite.client.game.ItemManager;
+import net.runelite.client.ui.overlay.Overlay;
 import org.junit.Test;
 import static org.junit.Assert.assertEquals;
 import static org.mockito.Mockito.mock;
@@ -64,6 +67,26 @@ public class InventoryScaleInOverlayTest
 		when(widget.getIndex()).thenReturn(index);
 		when(widget.getBounds()).thenReturn(new Rectangle(x, 4, 36, 32));
 		return widget;
+	}
+
+	@Test
+	public void isDrawnAfterBothInventoryInterfaces()
+	{
+		final Overlay expected = new Overlay()
+		{
+			{
+				drawAfterInterface(InterfaceID.INVENTORY);
+				drawAfterInterface(InterfaceID.BANKSIDE);
+			}
+
+			@Override
+			public Dimension render(Graphics2D graphics)
+			{
+				return null;
+			}
+		};
+
+		assertEquals(expected.getDrawHooks(), overlay.getDrawHooks());
 	}
 
 	@Test

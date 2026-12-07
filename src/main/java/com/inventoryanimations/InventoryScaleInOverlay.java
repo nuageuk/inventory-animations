@@ -64,6 +64,7 @@ class InventoryScaleInOverlay extends Overlay
 		setPosition(OverlayPosition.DYNAMIC);
 		setLayer(OverlayLayer.MANUAL);
 		drawAfterInterface(InterfaceID.INVENTORY);
+		drawAfterInterface(InterfaceID.BANKSIDE);
 	}
 
 	/** Returns the sprite for the slot's current contents, or null if it has not been drawn yet. */

@@ -63,6 +63,7 @@ public class InventoryFadeInTest
 
 	private final Client client = mock(Client.class);
 	private final Widget items = mock(Widget.class);
+	private final Widget bankside = mock(Widget.class);
 	private final InventoryAnimationsConfig config = mock(InventoryAnimationsConfig.class, CALLS_REAL_METHODS);
 	private final InventoryScaleInOverlay scaleIn = mock(InventoryScaleInOverlay.class);
 	private final InventoryFadeIn fadeIn = new InventoryFadeIn(client, config);
@@ -552,6 +553,105 @@ public class InventoryFadeInTest
 		verify(scaleIn).remove(SLOT);
 	}
 
+	/** Opens the bank, which hides the inventory's slots and shows the ones beside the bank in their place. */
+	private Widget openBank(int shownItemId)
+	{
+		final Widget widget = newSlot(SLOT, shownItemId, 0);
+		when(widget.getParentId()).thenReturn(InterfaceID.Bankside.ITEMS);
+		when(bankside.getChild(SLOT)).thenReturn(widget);
+		when(client.getWidget(InterfaceID.Bankside.ITEMS)).thenReturn(bankside);
+		when(bankside.isHidden()).thenReturn(false);
+		when(items.isHidden()).thenReturn(true);
+		return widget;
+	}
+
+	private void closeBank()
+	{
+		when(bankside.isHidden()).thenReturn(true);
+		when(items.isHidden()).thenReturn(false);
+	}
+
+	@Test
+	public void banksideFadeBeginsOnceTheSlotShowsItsItem()
+	{
+		final Widget side = openBank(OTHER_ITEM);
+		fadeIn.expect(SLOT, ITEM, 0);
+
+		fadeIn.update(MS);
+		verify(side, never()).setOpacity(anyInt());
+
+		// The inventory script does not announce redraws beside the bank, so the update must notice this
+		when(side.getItemId()).thenReturn(ITEM);
+		fadeIn.update(2 * MS);
+		assertEquals(START_OPACITY, opacities.get(side).get());
+
+		fadeIn.update(2 * MS + DURATION_NANOS);
+		assertEquals(0, opacities.get(side).get());
+	}
+
+	@Test
+	public void banksidePulseBeginsOnceTheSlotShowsTheNewQuantity()
+	{
+		final Widget side = openBank(ITEM);
+		when(side.getItemQuantity()).thenReturn(50);
+		when(scaleIn.sprite(side)).thenReturn(sprite);
+		scalingFadeIn.pulse(SLOT, new Item(ITEM, 100), true, 0);
+
+		scalingFadeIn.update(MS);
+		verify(scaleIn, never()).sprite(side);
+
+		when(side.getItemQuantity()).thenReturn(100);
+		scalingFadeIn.update(2 * MS);
+
+		assertEquals(255, opacities.get(side).get());
+		verify(scaleIn).sprite(side);
+		verify(scaleIn).show(eq(side), eq(sprite), floatThat(value -> Math.abs(value - 1f) < 0.001f), eq(1f));
+
+		scalingFadeIn.update(2 * MS + DURATION_NANOS);
+		assertEquals(0, opacities.get(side).get());
+		verify(scaleIn).remove(SLOT);
+	}
+
+	@Test
+	public void inventoryFadeIsNotBoundByTheUpdateAlone()
+	{
+		fadeIn.expect(SLOT, ITEM, 0);
+
+		fadeIn.update(MS);
+
+		verify(slot, never()).setOpacity(anyInt());
+	}
+
+	@Test
+	public void openingTheBankRestoresAnAnimationUnderWayInTheInventory()
+	{
+		appearAndDrawScaled(0);
+		assertEquals(255, opacity.get());
+		final Widget side = openBank(ITEM);
+
+		scalingFadeIn.update(MS);
+
+		assertEquals(0, opacity.get());
+		verify(scaleIn).remove(SLOT);
+		verify(side, never()).setOpacity(anyInt());
+	}
+
+	@Test
+	public void closingTheBankRestoresAnAnimationUnderWayBesideIt()
+	{
+		final Widget side = openBank(ITEM);
+		when(scaleIn.sprite(side)).thenReturn(sprite);
+		scalingFadeIn.expect(SLOT, ITEM, 0);
+		scalingFadeIn.update(MS);
+		assertEquals(255, opacities.get(side).get());
+
+		closeBank();
+		scalingFadeIn.update(2 * MS);
+
+		assertEquals(0, opacities.get(side).get());
+		verify(scaleIn).remove(SLOT);
+	}
+
 	@Test
 	public void disabledFadeInLeavesTheSlotUntouched()
 	{
@@ -681,11 +781,11 @@ public class InventoryFadeInTest
 	}
 
 	@Test
-	public void redrawOutsideTheInventoryIsIgnored()
+	public void redrawOfTheBanksOwnItemsIsIgnored()
 	{
 		fadeIn.expect(SLOT, ITEM, 0);
 		final Widget bank = newSlot(SLOT, ITEM, 0);
-		when(bank.getParentId()).thenReturn(InterfaceID.Bankside.ITEMS);
+		when(bank.getParentId()).thenReturn(InterfaceID.Bankmain.ITEMS);
 
 		fadeIn.onSlotDrawn(bank, MS);
 
