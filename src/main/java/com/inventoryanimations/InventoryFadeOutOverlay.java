@@ -25,7 +25,6 @@
  */
 package com.inventoryanimations;
 
-import java.awt.AlphaComposite;
 import java.awt.Dimension;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
@@ -44,12 +43,14 @@ import net.runelite.client.ui.overlay.OverlayLayer;
 import net.runelite.client.ui.overlay.OverlayPosition;
 
 /**
- * Draws a fading copy of an item that has just left the inventory over its now empty slot.
+ * Draws a fading, shrinking copy of an item that has just left the inventory over its now empty slot.
  * The ghost never covers a slot that holds an item, and never reacts to input.
  * Must be used from the client thread.
  */
 class InventoryFadeOutOverlay extends Overlay
 {
+	/** How small the ghost has become when it has finished fading, where 1 is its native size. */
+	static final float END_SCALE = 0.65f;
 	/** How long to wait for a slot to be redrawn as empty before giving up on its pending ghost. */
 	static final long PENDING_TIMEOUT_NANOS = 1_000_000_000L;
 
@@ -163,8 +164,8 @@ class InventoryFadeOutOverlay extends Overlay
 
 	private void draw(Graphics2D graphics, Ghost ghost, Rectangle bounds, float progress)
 	{
-		graphics.setComposite(AlphaComposite.SrcOver.derive(ghost.startAlpha * (1f - config.easing().apply(progress))));
-		graphics.drawImage(itemManager.getImage(ghost.item.getId(), ghost.item.getQuantity(), ghost.item.getQuantity() > 1), bounds.x, bounds.y, null);
-		graphics.setComposite(AlphaComposite.SrcOver);
+		final float eased = config.easing().apply(progress);
+		SlotSprite.draw(graphics, itemManager.getImage(ghost.item.getId(), ghost.item.getQuantity(), ghost.item.getQuantity() > 1),
+			bounds, 1f - (1f - END_SCALE) * eased, ghost.startAlpha * (1f - eased));
 	}
 }

@@ -83,12 +83,14 @@ public class InventoryFadeOutOverlayTest
 		when(items.getChild(SLOT)).thenReturn(slot);
 		when(slot.getBounds()).thenReturn(new Rectangle(40, 60, 36, 32));
 		when(slot.isHidden()).thenReturn(true);
+		when(image.getWidth()).thenReturn(36);
+		when(image.getHeight()).thenReturn(32);
 		when(itemManager.getImage(anyInt(), anyInt(), anyBoolean())).thenReturn(image);
 	}
 
 	private void verifyDrawn(int times)
 	{
-		verify(graphics, times(times)).drawImage(eq(image), eq(40), eq(60), isNull());
+		verify(graphics, times(times)).drawImage(eq(image), anyInt(), anyInt(), anyInt(), anyInt(), isNull());
 	}
 
 	@Test
@@ -112,6 +114,19 @@ public class InventoryFadeOutOverlayTest
 		final ArgumentCaptor<Composite> alpha = ArgumentCaptor.forClass(Composite.class);
 		verify(graphics, atLeastOnce()).setComposite(alpha.capture());
 		return ((AlphaComposite) alpha.getAllValues().get(draw)).getAlpha();
+	}
+
+	@Test
+	public void shrinksTowardsEndScaleAroundTheSlotCentre()
+	{
+		overlay.add(SLOT, SHARK, T0);
+
+		overlay.render(graphics, T0);
+		overlay.render(graphics, T0 + DURATION_NANOS / 2);
+
+		verify(graphics).drawImage(image, 40, 60, 36, 32, null);
+		// 36x32 at 82.5% is 30x26, which sits 3 and 3 pixels in from the slot's 36x32 bounds
+		verify(graphics).drawImage(image, 43, 63, 30, 26, null);
 	}
 
 	@Test

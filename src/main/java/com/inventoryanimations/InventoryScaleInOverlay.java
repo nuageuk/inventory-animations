@@ -27,8 +27,6 @@ package com.inventoryanimations;
 
 import java.awt.Dimension;
 import java.awt.Graphics2D;
-import java.awt.Rectangle;
-import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
 import java.util.HashMap;
 import java.util.Map;
@@ -109,17 +107,10 @@ class InventoryScaleInOverlay extends Overlay
 			return null;
 		}
 
-		final Object interpolation = graphics.getRenderingHint(RenderingHints.KEY_INTERPOLATION);
-		graphics.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
 		for (Scaled entry : scaled.values())
 		{
-			final Rectangle bounds = entry.slot.getBounds();
-			final int width = Math.round(entry.sprite.getWidth() * entry.scale);
-			final int height = Math.round(entry.sprite.getHeight() * entry.scale);
-			graphics.drawImage(entry.sprite, bounds.x + (bounds.width - width) / 2,
-				bounds.y + (bounds.height - height) / 2, width, height, null);
+			SlotSprite.draw(graphics, entry.sprite, entry.slot.getBounds(), entry.scale, 1f);
 		}
-		graphics.setRenderingHint(RenderingHints.KEY_INTERPOLATION, interpolation);
 		return null;
 	}
 }
