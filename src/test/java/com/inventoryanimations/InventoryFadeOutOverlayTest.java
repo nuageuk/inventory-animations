@@ -1,0 +1,203 @@
+/*
+ * Copyright (c) 2026, Oliver <oliver.boniface7@gmail.com>
+ * All rights reserved.
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions are met:
+ *
+ * * Redistributions of source code must retain the above copyright notice, this
+ *   list of conditions and the following disclaimer.
+ *
+ * * Redistributions in binary form must reproduce the above copyright notice,
+ *   this list of conditions and the following disclaimer in the documentation
+ *   and/or other materials provided with the distribution.
+ *
+ * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+ * AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+ * IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+ * DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+ * FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+ * DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+ * SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+ * CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+ * OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+ * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ */
+package com.inventoryanimations;
+
+import java.awt.AlphaComposite;
+import java.awt.Composite;
+import java.awt.Graphics2D;
+import java.awt.Rectangle;
+import java.awt.image.BufferedImage;
+import net.runelite.api.Client;
+import net.runelite.api.Item;
+import net.runelite.api.gameval.InterfaceID;
+import net.runelite.api.widgets.Widget;
+import net.runelite.client.game.ItemManager;
+import net.runelite.client.util.AsyncBufferedImage;
+import org.junit.Before;
+import org.mockito.ArgumentCaptor;
+import org.junit.Test;
+import static com.inventoryanimations.InventoryFadeOutOverlay.DURATION_NANOS;
+import static com.inventoryanimations.InventoryFadeOutOverlay.PENDING_TIMEOUT_NANOS;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+public class InventoryFadeOutOverlayTest
+{
+	private static final long MS = 1_000_000L;
+	private static final long T0 = 10 * MS;
+	private static final int SLOT = 5;
+	private static final Item SHARK = new Item(385, 1);
+
+	private final Client client = mock(Client.class);
+	private final ItemManager itemManager = mock(ItemManager.class);
+	private final Widget items = mock(Widget.class);
+	private final Widget slot = mock(Widget.class);
+	private final Graphics2D graphics = mock(Graphics2D.class);
+	private final AsyncBufferedImage image = mock(AsyncBufferedImage.class);
+	private final InventoryFadeOutOverlay overlay = new InventoryFadeOutOverlay(client, itemManager);
+
+	@Before
+	public void setUp()
+	{
+		when(client.getWidget(InterfaceID.Inventory.ITEMS)).thenReturn(items);
+		when(items.getChild(SLOT)).thenReturn(slot);
+		when(slot.getBounds()).thenReturn(new Rectangle(40, 60, 36, 32));
+		when(slot.isHidden()).thenReturn(true);
+		when(itemManager.getImage(anyInt(), anyInt(), anyBoolean())).thenReturn(image);
+	}
+
+	private void verifyDrawn(int times)
+	{
+		verify(graphics, times(times)).drawImage(eq(image), eq(40), eq(60), isNull());
+	}
+
+	@Test
+	public void drawsGhostOverTheEmptySlotWithDecreasingAlpha()
+	{
+		overlay.add(SLOT, SHARK, T0);
+
+		overlay.render(graphics, T0);
+		overlay.render(graphics, T0 + DURATION_NANOS / 2);
+
+		verifyDrawn(2);
+		final ArgumentCaptor<Composite> alpha = ArgumentCaptor.forClass(Composite.class);
+		verify(graphics, atLeastOnce()).setComposite(alpha.capture());
+		final float first = ((AlphaComposite) alpha.getAllValues().get(0)).getAlpha();
+		final float middle = ((AlphaComposite) alpha.getAllValues().get(2)).getAlpha();
+		assertEquals(InventoryFadeOutOverlay.START_ALPHA, first, 0.001f);
+		assertTrue(middle > 0 && middle < first);
+	}
+
+	@Test
+	public void stopsDrawingOnceFinished()
+	{
+		overlay.add(SLOT, SHARK, T0);
+		overlay.render(graphics, T0);
+
+		overlay.render(graphics, T0 + DURATION_NANOS);
+		overlay.render(graphics, T0 + DURATION_NANOS + MS);
+
+		verifyDrawn(1);
+	}
+
+	@Test
+	public void doesNotDrawWhileTheSlotStillShowsTheItemNatively()
+	{
+		when(slot.isHidden()).thenReturn(false);
+		overlay.add(SLOT, SHARK, T0);
+
+		overlay.render(graphics, T0 + MS);
+		verify(graphics, never()).drawImage(any(BufferedImage.class), anyInt(), anyInt(), any());
+
+		// The slot is then redrawn empty, and the ghost starts from that moment
+		when(slot.isHidden()).thenReturn(true);
+		overlay.render(graphics, T0 + 100 * MS);
+		verifyDrawn(1);
+	}
+
+	@Test
+	public void neverDrawsOverASlotThatReceivedANewItem()
+	{
+		overlay.add(SLOT, SHARK, T0);
+		overlay.render(graphics, T0);
+
+		when(slot.isHidden()).thenReturn(false);
+		overlay.render(graphics, T0 + MS);
+		when(slot.isHidden()).thenReturn(true);
+		overlay.render(graphics, T0 + 2 * MS);
+
+		verifyDrawn(1);
+	}
+
+	@Test
+	public void cancelledGhostIsNotDrawn()
+	{
+		overlay.add(SLOT, SHARK, T0);
+		overlay.cancel(SLOT);
+
+		overlay.render(graphics, T0);
+
+		verifyDrawn(0);
+	}
+
+	@Test
+	public void clearedGhostsAreNotDrawn()
+	{
+		overlay.add(SLOT, SHARK, T0);
+		overlay.clear();
+
+		overlay.render(graphics, T0);
+
+		verifyDrawn(0);
+	}
+
+	@Test
+	public void pendingGhostExpiresIfTheSlotIsNeverRedrawnEmpty()
+	{
+		when(slot.isHidden()).thenReturn(false);
+		overlay.add(SLOT, SHARK, T0);
+		overlay.render(graphics, T0 + PENDING_TIMEOUT_NANOS + MS);
+
+		when(slot.isHidden()).thenReturn(true);
+		overlay.render(graphics, T0 + PENDING_TIMEOUT_NANOS + 2 * MS);
+
+		verifyDrawn(0);
+	}
+
+	@Test
+	public void missingInventoryWidgetDiscardsGhosts()
+	{
+		overlay.add(SLOT, SHARK, T0);
+		when(client.getWidget(InterfaceID.Inventory.ITEMS)).thenReturn(null);
+		overlay.render(graphics, T0);
+
+		when(client.getWidget(InterfaceID.Inventory.ITEMS)).thenReturn(items);
+		overlay.render(graphics, T0 + MS);
+
+		verifyDrawn(0);
+	}
+
+	@Test
+	public void drawsStackQuantityForStackedItems()
+	{
+		overlay.add(SLOT, new Item(995, 250), T0);
+
+		overlay.render(graphics, T0);
+
+		verify(itemManager).getImage(995, 250, true);
+	}
+}

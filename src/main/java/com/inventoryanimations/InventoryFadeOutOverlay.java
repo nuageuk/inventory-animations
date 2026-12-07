@@ -1,0 +1,157 @@
+/*
+ * Copyright (c) 2026, Oliver <oliver.boniface7@gmail.com>
+ * All rights reserved.
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions are met:
+ *
+ * * Redistributions of source code must retain the above copyright notice, this
+ *   list of conditions and the following disclaimer.
+ *
+ * * Redistributions in binary form must reproduce the above copyright notice,
+ *   this list of conditions and the following disclaimer in the documentation
+ *   and/or other materials provided with the distribution.
+ *
+ * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+ * AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+ * IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+ * DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+ * FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+ * DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+ * SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+ * CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+ * OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+ * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ */
+package com.inventoryanimations;
+
+import java.awt.AlphaComposite;
+import java.awt.Dimension;
+import java.awt.Graphics2D;
+import java.awt.Rectangle;
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.Map;
+import javax.inject.Inject;
+import net.runelite.api.Client;
+import net.runelite.api.Item;
+import net.runelite.api.gameval.InterfaceID;
+import net.runelite.api.widgets.Widget;
+import net.runelite.client.game.ItemManager;
+import net.runelite.client.ui.overlay.Overlay;
+import net.runelite.client.ui.overlay.OverlayLayer;
+import net.runelite.client.ui.overlay.OverlayPosition;
+
+/**
+ * Draws a fading copy of an item that has just left the inventory over its now empty slot.
+ * The ghost never covers a slot that holds an item, and never reacts to input.
+ * Must be used from the client thread.
+ */
+class InventoryFadeOutOverlay extends Overlay
+{
+	static final long DURATION_NANOS = 250_000_000L;
+	static final float START_ALPHA = 0.6f;
+	/** How long to wait for a slot to be redrawn as empty before giving up on its pending ghost. */
+	static final long PENDING_TIMEOUT_NANOS = 1_000_000_000L;
+
+	private static class Ghost
+	{
+		private final Item item;
+		private final long registered;
+		private long start;
+
+		private Ghost(Item item, long registered)
+		{
+			this.item = item;
+			this.registered = registered;
+		}
+	}
+
+	private final Client client;
+	private final ItemManager itemManager;
+	private final Map<Integer, Ghost> ghosts = new HashMap<>();
+
+	@Inject
+	InventoryFadeOutOverlay(Client client, ItemManager itemManager)
+	{
+		this.client = client;
+		this.itemManager = itemManager;
+		setPosition(OverlayPosition.DYNAMIC);
+		setLayer(OverlayLayer.MANUAL);
+		drawAfterInterface(InterfaceID.INVENTORY);
+	}
+
+	/** Registers a ghost for an item that has just left a slot; it is drawn once the slot is redrawn empty. */
+	void add(int slot, Item item, long now)
+	{
+		ghosts.put(slot, new Ghost(item, now));
+	}
+
+	void cancel(int slot)
+	{
+		ghosts.remove(slot);
+	}
+
+	void clear()
+	{
+		ghosts.clear();
+	}
+
+	@Override
+	public Dimension render(Graphics2D graphics)
+	{
+		render(graphics, System.nanoTime());
+		return null;
+	}
+
+	void render(Graphics2D graphics, long now)
+	{
+		if (ghosts.isEmpty())
+		{
+			return;
+		}
+
+		final Widget items = client.getWidget(InterfaceID.Inventory.ITEMS);
+		for (Iterator<Map.Entry<Integer, Ghost>> it = ghosts.entrySet().iterator(); it.hasNext(); )
+		{
+			final Map.Entry<Integer, Ghost> entry = it.next();
+			final Ghost ghost = entry.getValue();
+			final Widget slot = items == null ? null : items.getChild(entry.getKey());
+			if (slot == null || !isLive(ghost, slot, now))
+			{
+				it.remove();
+				continue;
+			}
+
+			if (!slot.isHidden())
+			{
+				// The slot has not been redrawn as empty yet, so the item is still drawn natively
+				continue;
+			}
+
+			if (ghost.start == 0)
+			{
+				ghost.start = now;
+			}
+			draw(graphics, ghost, slot.getBounds(), (now - ghost.start) / (float) DURATION_NANOS);
+		}
+	}
+
+	private static boolean isLive(Ghost ghost, Widget slot, long now)
+	{
+		if (ghost.start == 0)
+		{
+			return now - ghost.registered <= PENDING_TIMEOUT_NANOS;
+		}
+
+		// A slot that is no longer empty has received something new
+		return slot.isHidden() && now - ghost.start < DURATION_NANOS;
+	}
+
+	private void draw(Graphics2D graphics, Ghost ghost, Rectangle bounds, float progress)
+	{
+		graphics.setComposite(AlphaComposite.SrcOver.derive(START_ALPHA * (1f - progress)));
+		graphics.drawImage(itemManager.getImage(ghost.item.getId(), ghost.item.getQuantity(), ghost.item.getQuantity() > 1), bounds.x, bounds.y, null);
+		graphics.setComposite(AlphaComposite.SrcOver);
+	}
+}

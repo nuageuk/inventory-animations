@@ -26,12 +26,14 @@
 package com.inventoryanimations;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import net.runelite.api.Item;
 
 /**
  * Compares successive inventory snapshots to find slots whose contents changed.
- * An item that merely moved, or swapped with another, is not reported as having appeared.
+ * An item that merely moved, or swapped with another, is reported as neither appeared nor removed.
  */
 class InventoryTracker
 {
@@ -43,6 +45,8 @@ class InventoryTracker
 		final List<Integer> changed = new ArrayList<>();
 		/** Slots that now hold an item which did not previously exist elsewhere in the inventory. */
 		final List<Integer> appeared = new ArrayList<>();
+		/** Slots that are now empty, with the item that was removed from each. Moves and replacements are excluded. */
+		final Map<Integer, Item> removed = new LinkedHashMap<>();
 	}
 
 	private int[] ids;
@@ -117,6 +121,14 @@ class InventoryTracker
 			else
 			{
 				left.remove(Integer.valueOf(match));
+			}
+		}
+
+		for (int slot : left)
+		{
+			if (newIds[slot] == EMPTY)
+			{
+				changes.removed.put(slot, new Item(ids[slot], quantities[slot]));
 			}
 		}
 	}

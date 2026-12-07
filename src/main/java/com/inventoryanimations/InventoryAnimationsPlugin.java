@@ -40,10 +40,11 @@ import net.runelite.client.callback.ClientThread;
 import net.runelite.client.eventbus.Subscribe;
 import net.runelite.client.plugins.Plugin;
 import net.runelite.client.plugins.PluginDescriptor;
+import net.runelite.client.ui.overlay.OverlayManager;
 
 @PluginDescriptor(
 	name = "Inventory Animations",
-	description = "Smooth, optional fade animations when items appear in your inventory.",
+	description = "Smooth, optional fade animations when items appear in or leave your inventory.",
 	tags = {"inventory", "animation", "fade", "visual", "cosmetic"}
 )
 public class InventoryAnimationsPlugin extends Plugin
@@ -54,6 +55,12 @@ public class InventoryAnimationsPlugin extends Plugin
 	@Inject
 	private ClientThread clientThread;
 
+	@Inject
+	private OverlayManager overlayManager;
+
+	@Inject
+	private InventoryFadeOutOverlay fadeOut;
+
 	private final InventoryTracker tracker = new InventoryTracker();
 	private InventoryFadeIn fadeIn;
 
@@ -61,6 +68,7 @@ public class InventoryAnimationsPlugin extends Plugin
 	protected void startUp()
 	{
 		fadeIn = new InventoryFadeIn(client);
+		overlayManager.add(fadeOut);
 		// Seed the baseline so enabling the plugin mid-session does not animate the whole inventory
 		clientThread.invoke(() ->
 		{
@@ -75,10 +83,12 @@ public class InventoryAnimationsPlugin extends Plugin
 	@Override
 	protected void shutDown()
 	{
+		overlayManager.remove(fadeOut);
 		clientThread.invoke(() ->
 		{
 			tracker.reset();
 			fadeIn.restoreAll();
+			fadeOut.clear();
 		});
 	}
 
@@ -91,6 +101,7 @@ public class InventoryAnimationsPlugin extends Plugin
 		{
 			tracker.reset();
 			fadeIn.restoreAll();
+			fadeOut.clear();
 		}
 	}
 
@@ -107,11 +118,13 @@ public class InventoryAnimationsPlugin extends Plugin
 		final long now = System.nanoTime();
 		for (int slot : changes.changed)
 		{
+			fadeOut.cancel(slot);
 			if (!changes.appeared.contains(slot))
 			{
 				fadeIn.cancel(slot);
 			}
 		}
+		changes.removed.forEach((slot, item) -> fadeOut.add(slot, item, now));
 		for (int slot : changes.appeared)
 		{
 			fadeIn.expect(slot, items[slot].getId(), now);

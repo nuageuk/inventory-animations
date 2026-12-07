@@ -25,6 +25,7 @@
  */
 package com.inventoryanimations;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import net.runelite.api.Item;
 import org.junit.Before;
@@ -150,5 +151,50 @@ public class InventoryTrackerTest
 		// 100 coins become 60 + 40: the 40 is a new stack in a new slot
 		final InventoryTracker.Changes changes = tracker.update(inventory(SHARK, 1, SHARK, 1, -1, 0, COINS, 40, COINS, 60));
 		assertEquals(Arrays.asList(3), changes.appeared);
+	}
+
+	@Test
+	public void removedItemIsReportedWithItsPreviousContents()
+	{
+		final InventoryTracker.Changes changes = tracker.update(inventory(SHARK, 1, SHARK, 1, -1, 0, -1, 0, -1, 0));
+		assertEquals(Arrays.asList(4), new ArrayList<>(changes.removed.keySet()));
+		assertEquals(COINS, changes.removed.get(4).getId());
+		assertEquals(100, changes.removed.get(4).getQuantity());
+	}
+
+	@Test
+	public void removingOneOfSeveralDuplicatesReportsOnlyThatSlot()
+	{
+		final InventoryTracker.Changes changes = tracker.update(inventory(SHARK, 1, -1, 0, -1, 0, -1, 0, COINS, 100));
+		assertEquals(Arrays.asList(1), new ArrayList<>(changes.removed.keySet()));
+		assertEquals(SHARK, changes.removed.get(1).getId());
+	}
+
+	@Test
+	public void movedAndSwappedItemsAreNotRemoved()
+	{
+		assertTrue(tracker.update(inventory(-1, 0, SHARK, 1, SHARK, 1, -1, 0, COINS, 100)).removed.isEmpty());
+		assertTrue(tracker.update(inventory(COINS, 100, SHARK, 1, SHARK, 1, -1, 0, -1, 0)).removed.isEmpty());
+	}
+
+	@Test
+	public void removalBeyondArrivalsIsStillReported()
+	{
+		// Both sharks leave their slots and one reappears elsewhere, so exactly one shark was removed
+		final InventoryTracker.Changes changes = tracker.update(inventory(-1, 0, -1, 0, SHARK, 1, -1, 0, COINS, 100));
+		assertEquals(1, changes.removed.size());
+		assertTrue(changes.appeared.isEmpty());
+	}
+
+	@Test
+	public void replacedItemIsNotRemoved()
+	{
+		assertTrue(tracker.update(inventory(SHARK, 1, LOBSTER, 1, -1, 0, -1, 0, COINS, 100)).removed.isEmpty());
+	}
+
+	@Test
+	public void stackQuantityChangeIsNotRemoved()
+	{
+		assertTrue(tracker.update(inventory(SHARK, 1, SHARK, 1, -1, 0, -1, 0, COINS, 40)).removed.isEmpty());
 	}
 }
