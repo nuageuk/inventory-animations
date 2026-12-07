@@ -56,10 +56,17 @@ class InventoryFadeIn
 	{
 		private final int itemId;
 		private final long registered;
-		/** Settings are fixed when the fade is registered, so changing them never disturbs a running fade. */
-		private final long duration;
+		/**
+		 * Settings are fixed when the fade is registered, so changing them never disturbs a running fade.
+		 * A duration of zero means that effect is off.
+		 */
+		private final long fadeDuration;
 		/** Widget opacity when the fade begins; 0 is opaque and 255 is invisible. */
 		private final int startOpacity;
+		private final long scaleDuration;
+		private final float startScale;
+		/** How long the animation lasts, which is known once it is clear whether the scale can be drawn. */
+		private long duration;
 		private boolean begun;
 		private long start;
 		/** Set when the overlay draws this item scaled in place of the native sprite, which is held invisible. */
@@ -70,12 +77,14 @@ class InventoryFadeIn
 		/** The opacity we last wrote, or UNSET if we have not written to the current widget. */
 		private int applied = UNSET;
 
-		private Fade(int itemId, long registered, long duration, int startOpacity)
+		private Fade(int itemId, long registered, long fadeDuration, int startOpacity, long scaleDuration, float startScale)
 		{
 			this.itemId = itemId;
 			this.registered = registered;
-			this.duration = duration;
+			this.fadeDuration = fadeDuration;
 			this.startOpacity = startOpacity;
+			this.scaleDuration = scaleDuration;
+			this.startScale = startScale;
 		}
 	}
 
@@ -100,7 +109,9 @@ class InventoryFadeIn
 	/** Registers a fade for an item that has just appeared in a slot; it begins once the slot is redrawn. */
 	void expect(int slot, int itemId, long now)
 	{
-		if (!config.fadeIn())
+		final boolean fade = config.fadeIn();
+		final boolean scale = scaleIn != null && config.scaleIn();
+		if (!fade && !scale)
 		{
 			return;
 		}
@@ -113,8 +124,10 @@ class InventoryFadeIn
 
 		cancel(slot);
 		fades.put(slot, new Fade(itemId, now,
-			TimeUnit.MILLISECONDS.toNanos(config.fadeInDuration()),
-			255 * (100 - config.fadeInVisibility()) / 100));
+			fade ? TimeUnit.MILLISECONDS.toNanos(config.fadeInDuration()) : 0,
+			255 * (100 - config.fadeInVisibility()) / 100,
+			scale ? TimeUnit.MILLISECONDS.toNanos(config.scaleInDuration()) : 0,
+			config.scaleInStart() / 100f));
 	}
 
 	void cancel(int slot)
@@ -150,8 +163,9 @@ class InventoryFadeIn
 		{
 			fade.begun = true;
 			fade.start = now;
-			// The native sprite is only suppressed if there is a replacement ready to draw; otherwise this fades
-			fade.sprite = scaleIn == null ? null : scaleIn.sprite(slot);
+			// The native sprite is only suppressed if there is a replacement ready to draw; otherwise this only fades
+			fade.sprite = fade.scaleDuration == 0 ? null : scaleIn.sprite(slot);
+			fade.duration = fade.sprite == null ? fade.fadeDuration : Math.max(fade.fadeDuration, fade.scaleDuration);
 		}
 
 		if (step(fade, slot, !slot.isHidden(), now))
@@ -217,23 +231,28 @@ class InventoryFadeIn
 			fade.original = current;
 		}
 
-		final float progress = (now - fade.start) / (float) fade.duration;
+		final long elapsed = now - fade.start;
 		final int hidden = fade.sprite == null ? fade.startOpacity : HIDDEN;
-		if (!visible || progress >= 1f || fade.original >= hidden || (fade.sprite != null && isDragged(slot)))
+		if (!visible || elapsed >= fade.duration || fade.original >= hidden || (fade.sprite != null && isDragged(slot)))
 		{
 			restore(fade);
 			return true;
 		}
 
-		final float eased = config.easing().apply(progress);
+		final Easing easing = config.easing();
 		if (fade.sprite == null)
 		{
+			final float eased = easing.apply(elapsed / (float) fade.fadeDuration);
 			fade.applied = fade.startOpacity + (int) ((fade.original - fade.startOpacity) * eased);
 		}
 		else
 		{
+			// The overlay draws both effects, so the native sprite stays hidden until they have both finished
+			final float startAlpha = 1f - fade.startOpacity / (float) HIDDEN;
+			final float alpha = fade.fadeDuration == 0 ? 1f : startAlpha + (1f - startAlpha) * easing.apply(elapsed / (float) fade.fadeDuration);
+			final float scale = fade.scaleDuration == 0 ? 1f : fade.startScale + (1f - fade.startScale) * easing.apply(elapsed / (float) fade.scaleDuration);
 			fade.applied = HIDDEN;
-			scaleIn.show(slot, fade.sprite, InventoryScaleInOverlay.START_SCALE + (1f - InventoryScaleInOverlay.START_SCALE) * eased);
+			scaleIn.show(slot, fade.sprite, scale, alpha);
 		}
 		slot.setOpacity(fade.applied);
 		return false;

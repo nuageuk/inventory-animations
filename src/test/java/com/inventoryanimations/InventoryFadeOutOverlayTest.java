@@ -130,9 +130,71 @@ public class InventoryFadeOutOverlayTest
 	}
 
 	@Test
-	public void disabledFadeOutDrawsNothing()
+	public void fadesWithoutShrinkingWhenScaleOutIsDisabled()
+	{
+		doReturn(false).when(config).scaleOut();
+		overlay.add(SLOT, SHARK, T0);
+
+		overlay.render(graphics, T0);
+		overlay.render(graphics, T0 + DURATION_NANOS / 2);
+
+		verify(graphics, times(2)).drawImage(image, 40, 60, 36, 32, null);
+		assertEquals(START_ALPHA / 2, alphaAt(2), 0.001f);
+	}
+
+	@Test
+	public void shrinksWithoutFadingWhenFadeOutIsDisabled()
 	{
 		doReturn(false).when(config).fadeOut();
+		overlay.add(SLOT, SHARK, T0);
+
+		overlay.render(graphics, T0);
+		overlay.render(graphics, T0 + DURATION_NANOS / 2);
+		overlay.render(graphics, T0 + DURATION_NANOS + MS);
+
+		verifyDrawn(2);
+		verify(graphics).drawImage(image, 43, 63, 30, 26, null);
+		assertEquals(1f, alphaAt(0), 0.001f);
+		assertEquals(1f, alphaAt(2), 0.001f);
+	}
+
+	@Test
+	public void usesConfiguredScaleDurationAndEndingScale()
+	{
+		doReturn(false).when(config).fadeOut();
+		doReturn(100).when(config).scaleOutDuration();
+		doReturn(50).when(config).scaleOutEnd();
+		overlay.add(SLOT, SHARK, T0);
+
+		overlay.render(graphics, T0);
+		overlay.render(graphics, T0 + 50 * MS);
+		overlay.render(graphics, T0 + 100 * MS);
+
+		verifyDrawn(2);
+		// 36x32 at 75% is 27x24
+		verify(graphics).drawImage(image, 44, 64, 27, 24, null);
+	}
+
+	@Test
+	public void lastsAsLongAsTheLongestEffect()
+	{
+		doReturn(100).when(config).fadeOutDuration();
+		doReturn(200).when(config).scaleOutDuration();
+		overlay.add(SLOT, SHARK, T0);
+
+		overlay.render(graphics, T0);
+		overlay.render(graphics, T0 + 150 * MS);
+		overlay.render(graphics, T0 + 200 * MS);
+
+		verifyDrawn(2);
+		assertEquals(0f, alphaAt(2), 0.001f);
+	}
+
+	@Test
+	public void drawsNothingWhenFadeOutAndScaleOutAreBothDisabled()
+	{
+		doReturn(false).when(config).fadeOut();
+		doReturn(false).when(config).scaleOut();
 
 		overlay.add(SLOT, SHARK, T0);
 		overlay.render(graphics, T0);
@@ -143,6 +205,7 @@ public class InventoryFadeOutOverlayTest
 	@Test
 	public void usesConfiguredDurationAndStartingVisibility()
 	{
+		doReturn(false).when(config).scaleOut();
 		doReturn(100).when(config).fadeOutDuration();
 		doReturn(80).when(config).fadeOutVisibility();
 		overlay.add(SLOT, SHARK, T0);

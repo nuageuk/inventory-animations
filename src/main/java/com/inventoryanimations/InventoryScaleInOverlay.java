@@ -46,13 +46,12 @@ import net.runelite.client.ui.overlay.OverlayPosition;
  */
 class InventoryScaleInOverlay extends Overlay
 {
-	static final float START_SCALE = 0.65f;
-
 	private static class Scaled
 	{
 		private Widget slot;
 		private BufferedImage sprite;
 		private float scale;
+		private float alpha;
 	}
 
 	private final ItemManager itemManager;
@@ -85,13 +84,14 @@ class InventoryScaleInOverlay extends Overlay
 		return null;
 	}
 
-	/** Sets how large the slot's sprite is drawn this frame, where 1 is its native size. */
-	void show(Widget slot, BufferedImage sprite, float scale)
+	/** Sets how large and how opaque the slot's sprite is drawn this frame, where 1 is its native size and fully opaque. */
+	void show(Widget slot, BufferedImage sprite, float scale, float alpha)
 	{
 		final Scaled entry = scaled.computeIfAbsent(slot.getIndex(), i -> new Scaled());
 		entry.slot = slot;
 		entry.sprite = sprite;
 		entry.scale = scale;
+		entry.alpha = alpha;
 	}
 
 	void remove(int slot)
@@ -109,7 +109,7 @@ class InventoryScaleInOverlay extends Overlay
 
 		for (Scaled entry : scaled.values())
 		{
-			SlotSprite.draw(graphics, entry.sprite, entry.slot.getBounds(), entry.scale, 1f);
+			SlotSprite.draw(graphics, entry.sprite, entry.slot.getBounds(), entry.scale, entry.alpha);
 		}
 		return null;
 	}

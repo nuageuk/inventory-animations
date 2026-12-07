@@ -43,14 +43,12 @@ import net.runelite.client.ui.overlay.OverlayLayer;
 import net.runelite.client.ui.overlay.OverlayPosition;
 
 /**
- * Draws a fading, shrinking copy of an item that has just left the inventory over its now empty slot.
+ * Draws a fading and shrinking copy of an item that has just left the inventory over its now empty slot.
  * The ghost never covers a slot that holds an item, and never reacts to input.
  * Must be used from the client thread.
  */
 class InventoryFadeOutOverlay extends Overlay
 {
-	/** How small the ghost has become when it has finished fading, where 1 is its native size. */
-	static final float END_SCALE = 0.65f;
 	/** How long to wait for a slot to be redrawn as empty before giving up on its pending ghost. */
 	static final long PENDING_TIMEOUT_NANOS = 1_000_000_000L;
 
@@ -58,17 +56,27 @@ class InventoryFadeOutOverlay extends Overlay
 	{
 		private final Item item;
 		private final long registered;
-		/** Settings are fixed when the ghost is registered, so changing them never disturbs a running fade. */
-		private final long duration;
+		/**
+		 * Settings are fixed when the ghost is registered, so changing them never disturbs a running animation.
+		 * A duration of zero means that effect is off.
+		 */
+		private final long fadeDuration;
 		private final float startAlpha;
+		private final long scaleDuration;
+		private final float endScale;
+		/** How long the ghost lasts, which is as long as its longest effect. */
+		private final long duration;
 		private long start;
 
-		private Ghost(Item item, long registered, long duration, float startAlpha)
+		private Ghost(Item item, long registered, long fadeDuration, float startAlpha, long scaleDuration, float endScale)
 		{
 			this.item = item;
 			this.registered = registered;
-			this.duration = duration;
+			this.fadeDuration = fadeDuration;
 			this.startAlpha = startAlpha;
+			this.scaleDuration = scaleDuration;
+			this.endScale = endScale;
+			this.duration = Math.max(fadeDuration, scaleDuration);
 		}
 	}
 
@@ -91,14 +99,18 @@ class InventoryFadeOutOverlay extends Overlay
 	/** Registers a ghost for an item that has just left a slot; it is drawn once the slot is redrawn empty. */
 	void add(int slot, Item item, long now)
 	{
-		if (!config.fadeOut())
+		final boolean fade = config.fadeOut();
+		final boolean scale = config.scaleOut();
+		if (!fade && !scale)
 		{
 			return;
 		}
 
 		ghosts.put(slot, new Ghost(item, now,
-			TimeUnit.MILLISECONDS.toNanos(config.fadeOutDuration()),
-			config.fadeOutVisibility() / 100f));
+			fade ? TimeUnit.MILLISECONDS.toNanos(config.fadeOutDuration()) : 0,
+			config.fadeOutVisibility() / 100f,
+			scale ? TimeUnit.MILLISECONDS.toNanos(config.scaleOutDuration()) : 0,
+			config.scaleOutEnd() / 100f));
 	}
 
 	void cancel(int slot)
@@ -147,7 +159,7 @@ class InventoryFadeOutOverlay extends Overlay
 			{
 				ghost.start = now;
 			}
-			draw(graphics, ghost, slot.getBounds(), (now - ghost.start) / (float) ghost.duration);
+			draw(graphics, ghost, slot.getBounds(), now - ghost.start);
 		}
 	}
 
@@ -162,10 +174,12 @@ class InventoryFadeOutOverlay extends Overlay
 		return slot.isHidden() && now - ghost.start < ghost.duration;
 	}
 
-	private void draw(Graphics2D graphics, Ghost ghost, Rectangle bounds, float progress)
+	private void draw(Graphics2D graphics, Ghost ghost, Rectangle bounds, long elapsed)
 	{
-		final float eased = config.easing().apply(progress);
+		final Easing easing = config.easing();
+		final float alpha = ghost.fadeDuration == 0 ? 1f : ghost.startAlpha * (1f - easing.apply(elapsed / (float) ghost.fadeDuration));
+		final float scale = ghost.scaleDuration == 0 ? 1f : 1f - (1f - ghost.endScale) * easing.apply(elapsed / (float) ghost.scaleDuration);
 		SlotSprite.draw(graphics, itemManager.getImage(ghost.item.getId(), ghost.item.getQuantity(), ghost.item.getQuantity() > 1),
-			bounds, 1f - (1f - END_SCALE) * eased, ghost.startAlpha * (1f - eased));
+			bounds, scale, alpha);
 	}
 }

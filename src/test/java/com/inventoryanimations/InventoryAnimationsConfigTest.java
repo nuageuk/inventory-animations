@@ -56,4 +56,20 @@ public class InventoryAnimationsConfigTest
 		assertEquals(150, config.fadeOutDuration());
 		assertEquals(100, config.fadeOutVisibility());
 	}
+
+	@Test
+	public void defaultsToScalingInFromSixtyFivePercent()
+	{
+		assertTrue(config.scaleIn());
+		assertEquals(150, config.scaleInDuration());
+		assertEquals(65, config.scaleInStart());
+	}
+
+	@Test
+	public void defaultsToScalingOutToSixtyFivePercent()
+	{
+		assertTrue(config.scaleOut());
+		assertEquals(150, config.scaleOutDuration());
+		assertEquals(65, config.scaleOutEnd());
+	}
 }

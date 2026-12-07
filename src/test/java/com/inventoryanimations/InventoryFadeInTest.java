@@ -40,6 +40,7 @@ import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyFloat;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.floatThat;
 import static org.mockito.Mockito.CALLS_REAL_METHODS;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.doReturn;
@@ -143,17 +144,111 @@ public class InventoryFadeInTest
 		scalingFadeIn.onSlotDrawn(slot, now);
 	}
 
+	private void verifyShown(float scale, float alpha)
+	{
+		verify(scaleIn).show(eq(slot), eq(sprite), floatThat(value -> Math.abs(value - scale) < 0.001f),
+			floatThat(value -> Math.abs(value - alpha) < 0.001f));
+	}
+
 	@Test
 	public void scalesFromStartScaleWhileTheNativeSpriteIsHeldInvisible()
 	{
+		doReturn(false).when(config).fadeIn();
+
 		appearAndDrawScaled(0);
 		assertEquals(255, opacity.get());
-		verify(scaleIn).show(slot, sprite, 0.65f);
+		verifyShown(0.65f, 1f);
 
 		scalingFadeIn.update(DURATION_NANOS / 2);
 
 		assertEquals(255, opacity.get());
-		verify(scaleIn).show(slot, sprite, 0.825f);
+		verifyShown(0.825f, 1f);
+	}
+
+	@Test
+	public void combinesScaleWithFadeWhenBothAreEnabled()
+	{
+		appearAndDrawScaled(0);
+		verifyShown(0.65f, 0f);
+
+		scalingFadeIn.update(DURATION_NANOS / 2);
+
+		assertEquals(255, opacity.get());
+		verifyShown(0.825f, 0.5f);
+	}
+
+	@Test
+	public void lastsAsLongAsTheLongestEffect()
+	{
+		doReturn(100).when(config).fadeInDuration();
+		doReturn(200).when(config).scaleInDuration();
+		appearAndDrawScaled(0);
+
+		scalingFadeIn.update(150 * MS);
+
+		assertEquals(255, opacity.get());
+		verifyShown(0.65f + 0.35f * 0.75f, 1f);
+
+		scalingFadeIn.update(200 * MS);
+
+		assertEquals(0, opacity.get());
+		verify(scaleIn).remove(SLOT);
+	}
+
+	@Test
+	public void disabledScaleLeavesOnlyTheOpacityFade()
+	{
+		doReturn(false).when(config).scaleIn();
+		when(scaleIn.sprite(slot)).thenReturn(sprite);
+
+		scalingFadeIn.expect(SLOT, ITEM, 0);
+		scalingFadeIn.onSlotDrawn(slot, 0);
+		scalingFadeIn.update(DURATION_NANOS / 2);
+
+		assertEquals(START_OPACITY - START_OPACITY / 2, opacity.get());
+		verify(scaleIn, never()).sprite(slot);
+		verify(scaleIn, never()).show(eq(slot), eq(sprite), anyFloat(), anyFloat());
+	}
+
+	@Test
+	public void usesConfiguredStartingScaleAndDuration()
+	{
+		doReturn(false).when(config).fadeIn();
+		doReturn(300).when(config).scaleInDuration();
+		doReturn(20).when(config).scaleInStart();
+
+		appearAndDrawScaled(0);
+		verifyShown(0.2f, 1f);
+
+		scalingFadeIn.update(150 * MS);
+		verifyShown(0.6f, 1f);
+	}
+
+	@Test
+	public void spriteNotReadyAndFadeDisabledDoesNotAnimate()
+	{
+		doReturn(false).when(config).fadeIn();
+		when(scaleIn.sprite(slot)).thenReturn(null);
+
+		scalingFadeIn.expect(SLOT, ITEM, 0);
+		scalingFadeIn.onSlotDrawn(slot, 0);
+
+		verify(slot, never()).setOpacity(anyInt());
+		verify(scaleIn, never()).show(eq(slot), eq(sprite), anyFloat(), anyFloat());
+	}
+
+	@Test
+	public void changingScaleSettingsDoesNotAffectAnAnimationInProgress()
+	{
+		doReturn(false).when(config).fadeIn();
+		appearAndDrawScaled(0);
+
+		doReturn(false).when(config).scaleIn();
+		doReturn(600).when(config).scaleInDuration();
+		doReturn(100).when(config).scaleInStart();
+		scalingFadeIn.update(DURATION_NANOS / 2);
+
+		verifyShown(0.825f, 1f);
 	}
 
 	@Test
@@ -223,7 +318,7 @@ public class InventoryFadeInTest
 		scalingFadeIn.update(DURATION_NANOS / 2);
 
 		assertEquals(START_OPACITY - START_OPACITY / 2, opacity.get());
-		verify(scaleIn, never()).show(eq(slot), eq(sprite), anyFloat());
+		verify(scaleIn, never()).show(eq(slot), eq(sprite), anyFloat(), anyFloat());
 	}
 
 	@Test
@@ -234,7 +329,7 @@ public class InventoryFadeInTest
 		appearAndDrawScaled(0);
 
 		assertEquals(255, opacity.get());
-		verify(scaleIn, never()).show(eq(slot), eq(sprite), anyFloat());
+		verify(scaleIn, never()).show(eq(slot), eq(sprite), anyFloat(), anyFloat());
 	}
 
 	@Test

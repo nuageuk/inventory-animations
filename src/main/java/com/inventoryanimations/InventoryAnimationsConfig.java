@@ -51,10 +51,24 @@ public interface InventoryAnimationsConfig extends Config
 	)
 	String FADE_OUT_SECTION = "fadeOutSection";
 
+	@ConfigSection(
+		name = "Scale in",
+		description = "Items appearing in the inventory",
+		position = 3
+	)
+	String SCALE_IN_SECTION = "scaleInSection";
+
+	@ConfigSection(
+		name = "Scale out",
+		description = "Items leaving the inventory",
+		position = 4
+	)
+	String SCALE_OUT_SECTION = "scaleOutSection";
+
 	@ConfigItem(
 		keyName = "easing",
 		name = "Easing",
-		description = "How the fade-in and fade-out animations accelerate over their duration",
+		description = "How the fade and scale animations accelerate over their duration",
 		position = 0
 	)
 	default Easing easing()
@@ -140,5 +154,85 @@ public interface InventoryAnimationsConfig extends Config
 	default int fadeOutVisibility()
 	{
 		return 100;
+	}
+
+	@ConfigItem(
+		keyName = "scaleIn",
+		name = "Enabled",
+		description = "Grow items to full size as they appear in the inventory, alongside any fade",
+		section = SCALE_IN_SECTION,
+		position = 0
+	)
+	default boolean scaleIn()
+	{
+		return true;
+	}
+
+	@Range(min = 50, max = 600)
+	@Units(Units.MILLISECONDS)
+	@ConfigItem(
+		keyName = "scaleInDuration",
+		name = "Duration",
+		description = "How long the scale-in lasts",
+		section = SCALE_IN_SECTION,
+		position = 1
+	)
+	default int scaleInDuration()
+	{
+		return 150;
+	}
+
+	@Range(min = 10, max = 100)
+	@Units(Units.PERCENT)
+	@ConfigItem(
+		keyName = "scaleInStart",
+		name = "Starting scale",
+		description = "How large the item is, compared with its full size, when the scale-in begins",
+		section = SCALE_IN_SECTION,
+		position = 2
+	)
+	default int scaleInStart()
+	{
+		return 65;
+	}
+
+	@ConfigItem(
+		keyName = "scaleOut",
+		name = "Enabled",
+		description = "Shrink items as they leave the inventory, alongside any fade",
+		section = SCALE_OUT_SECTION,
+		position = 0
+	)
+	default boolean scaleOut()
+	{
+		return true;
+	}
+
+	@Range(min = 50, max = 600)
+	@Units(Units.MILLISECONDS)
+	@ConfigItem(
+		keyName = "scaleOutDuration",
+		name = "Duration",
+		description = "How long the scale-out lasts",
+		section = SCALE_OUT_SECTION,
+		position = 1
+	)
+	default int scaleOutDuration()
+	{
+		return 150;
+	}
+
+	@Range(min = 10, max = 100)
+	@Units(Units.PERCENT)
+	@ConfigItem(
+		keyName = "scaleOutEnd",
+		name = "Ending scale",
+		description = "How large the item is, compared with its full size, when the scale-out ends",
+		section = SCALE_OUT_SECTION,
+		position = 2
+	)
+	default int scaleOutEnd()
+	{
+		return 65;
 	}
 }
