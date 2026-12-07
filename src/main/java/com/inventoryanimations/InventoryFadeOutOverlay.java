@@ -69,13 +69,15 @@ class InventoryFadeOutOverlay extends Overlay
 
 	private final Client client;
 	private final ItemManager itemManager;
+	private final InventoryAnimationsConfig config;
 	private final Map<Integer, Ghost> ghosts = new HashMap<>();
 
 	@Inject
-	InventoryFadeOutOverlay(Client client, ItemManager itemManager)
+	InventoryFadeOutOverlay(Client client, ItemManager itemManager, InventoryAnimationsConfig config)
 	{
 		this.client = client;
 		this.itemManager = itemManager;
+		this.config = config;
 		setPosition(OverlayPosition.DYNAMIC);
 		setLayer(OverlayLayer.MANUAL);
 		drawAfterInterface(InterfaceID.INVENTORY);
@@ -150,7 +152,7 @@ class InventoryFadeOutOverlay extends Overlay
 
 	private void draw(Graphics2D graphics, Ghost ghost, Rectangle bounds, float progress)
 	{
-		graphics.setComposite(AlphaComposite.SrcOver.derive(START_ALPHA * (1f - progress)));
+		graphics.setComposite(AlphaComposite.SrcOver.derive(START_ALPHA * (1f - config.easing().apply(progress))));
 		graphics.drawImage(itemManager.getImage(ghost.item.getId(), ghost.item.getQuantity(), ghost.item.getQuantity() > 1), bounds.x, bounds.y, null);
 		graphics.setComposite(AlphaComposite.SrcOver);
 	}

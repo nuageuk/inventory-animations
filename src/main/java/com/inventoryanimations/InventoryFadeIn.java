@@ -70,11 +70,13 @@ class InventoryFadeIn
 	}
 
 	private final Client client;
+	private final InventoryAnimationsConfig config;
 	private final Map<Integer, Fade> fades = new HashMap<>();
 
-	InventoryFadeIn(Client client)
+	InventoryFadeIn(Client client, InventoryAnimationsConfig config)
 	{
 		this.client = client;
+		this.config = config;
 	}
 
 	/** Registers a fade for an item that has just appeared in a slot; it begins once the slot is redrawn. */
@@ -191,7 +193,7 @@ class InventoryFadeIn
 			return true;
 		}
 
-		fade.applied = START_OPACITY + (int) ((fade.original - START_OPACITY) * progress);
+		fade.applied = START_OPACITY + (int) ((fade.original - START_OPACITY) * config.easing().apply(progress));
 		slot.setOpacity(fade.applied);
 		return false;
 	}

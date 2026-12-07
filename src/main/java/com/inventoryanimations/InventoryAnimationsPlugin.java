@@ -25,6 +25,7 @@
  */
 package com.inventoryanimations;
 
+import com.google.inject.Provides;
 import javax.inject.Inject;
 import net.runelite.api.Client;
 import net.runelite.api.GameState;
@@ -37,6 +38,7 @@ import net.runelite.api.events.ItemContainerChanged;
 import net.runelite.api.events.ScriptPostFired;
 import net.runelite.api.gameval.InventoryID;
 import net.runelite.client.callback.ClientThread;
+import net.runelite.client.config.ConfigManager;
 import net.runelite.client.eventbus.Subscribe;
 import net.runelite.client.plugins.Plugin;
 import net.runelite.client.plugins.PluginDescriptor;
@@ -59,15 +61,24 @@ public class InventoryAnimationsPlugin extends Plugin
 	private OverlayManager overlayManager;
 
 	@Inject
+	private InventoryAnimationsConfig config;
+
+	@Inject
 	private InventoryFadeOutOverlay fadeOut;
 
 	private final InventoryTracker tracker = new InventoryTracker();
 	private InventoryFadeIn fadeIn;
 
+	@Provides
+	InventoryAnimationsConfig provideConfig(ConfigManager configManager)
+	{
+		return configManager.getConfig(InventoryAnimationsConfig.class);
+	}
+
 	@Override
 	protected void startUp()
 	{
-		fadeIn = new InventoryFadeIn(client);
+		fadeIn = new InventoryFadeIn(client, config);
 		overlayManager.add(fadeOut);
 		// Seed the baseline so enabling the plugin mid-session does not animate the whole inventory
 		clientThread.invoke(() ->

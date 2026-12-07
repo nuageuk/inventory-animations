@@ -54,7 +54,8 @@ public class InventoryFadeInTest
 
 	private final Client client = mock(Client.class);
 	private final Widget items = mock(Widget.class);
-	private final InventoryFadeIn fadeIn = new InventoryFadeIn(client);
+	private final InventoryAnimationsConfig config = mock(InventoryAnimationsConfig.class);
+	private final InventoryFadeIn fadeIn = new InventoryFadeIn(client, config);
 
 	private final Map<Widget, AtomicInteger> opacities = new HashMap<>();
 	private Widget slot;
@@ -95,6 +96,7 @@ public class InventoryFadeInTest
 	@Before
 	public void setUp()
 	{
+		when(config.easing()).thenReturn(Easing.LINEAR);
 		when(client.getWidget(InterfaceID.Inventory.ITEMS)).thenReturn(items);
 		showSlot(newSlot(SLOT, ITEM, 0));
 	}
@@ -111,6 +113,18 @@ public class InventoryFadeInTest
 
 		fadeIn.update(DURATION_NANOS);
 		assertEquals(0, opacity.get());
+	}
+
+	@Test
+	public void appliesConfiguredEasingToOpacity()
+	{
+		when(config.easing()).thenReturn(Easing.EASE_IN_CUBIC);
+		appearAndDraw(0);
+
+		fadeIn.update(DURATION_NANOS / 2);
+
+		// Linear would give 85; cubic ease-in is only 1/8 of the way there
+		assertEquals(START_OPACITY - START_OPACITY / 8, opacity.get());
 	}
 
 	@Test

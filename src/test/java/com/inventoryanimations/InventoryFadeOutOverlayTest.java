@@ -68,11 +68,13 @@ public class InventoryFadeOutOverlayTest
 	private final Widget slot = mock(Widget.class);
 	private final Graphics2D graphics = mock(Graphics2D.class);
 	private final AsyncBufferedImage image = mock(AsyncBufferedImage.class);
-	private final InventoryFadeOutOverlay overlay = new InventoryFadeOutOverlay(client, itemManager);
+	private final InventoryAnimationsConfig config = mock(InventoryAnimationsConfig.class);
+	private final InventoryFadeOutOverlay overlay = new InventoryFadeOutOverlay(client, itemManager, config);
 
 	@Before
 	public void setUp()
 	{
+		when(config.easing()).thenReturn(Easing.LINEAR);
 		when(client.getWidget(InterfaceID.Inventory.ITEMS)).thenReturn(items);
 		when(items.getChild(SLOT)).thenReturn(slot);
 		when(slot.getBounds()).thenReturn(new Rectangle(40, 60, 36, 32));
@@ -83,6 +85,22 @@ public class InventoryFadeOutOverlayTest
 	private void verifyDrawn(int times)
 	{
 		verify(graphics, times(times)).drawImage(eq(image), eq(40), eq(60), isNull());
+	}
+
+	@Test
+	public void appliesConfiguredEasingToAlpha()
+	{
+		when(config.easing()).thenReturn(Easing.EASE_IN_CUBIC);
+		overlay.add(SLOT, SHARK, T0);
+
+		overlay.render(graphics, T0);
+		overlay.render(graphics, T0 + DURATION_NANOS / 2);
+
+		final ArgumentCaptor<Composite> alpha = ArgumentCaptor.forClass(Composite.class);
+		verify(graphics, atLeastOnce()).setComposite(alpha.capture());
+		final float middle = ((AlphaComposite) alpha.getAllValues().get(2)).getAlpha();
+		// Linear would give half the starting alpha; cubic ease-in has only faded by 1/8
+		assertEquals(InventoryFadeOutOverlay.START_ALPHA * 7 / 8, middle, 0.001f);
 	}
 
 	@Test
