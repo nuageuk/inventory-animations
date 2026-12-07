@@ -39,7 +39,6 @@ import net.runelite.client.util.AsyncBufferedImage;
 import org.junit.Before;
 import org.mockito.ArgumentCaptor;
 import org.junit.Test;
-import static com.inventoryanimations.InventoryFadeOutOverlay.DURATION_NANOS;
 import static com.inventoryanimations.InventoryFadeOutOverlay.PENDING_TIMEOUT_NANOS;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
@@ -48,7 +47,9 @@ import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.CALLS_REAL_METHODS;
 import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -59,6 +60,9 @@ public class InventoryFadeOutOverlayTest
 {
 	private static final long MS = 1_000_000L;
 	private static final long T0 = 10 * MS;
+	/** The defaults of the fade-out settings, which the tests below rely on unless they override them. */
+	private static final long DURATION_NANOS = 250 * MS;
+	private static final float START_ALPHA = 0.6f;
 	private static final int SLOT = 5;
 	private static final Item SHARK = new Item(385, 1);
 
@@ -68,13 +72,13 @@ public class InventoryFadeOutOverlayTest
 	private final Widget slot = mock(Widget.class);
 	private final Graphics2D graphics = mock(Graphics2D.class);
 	private final AsyncBufferedImage image = mock(AsyncBufferedImage.class);
-	private final InventoryAnimationsConfig config = mock(InventoryAnimationsConfig.class);
+	private final InventoryAnimationsConfig config = mock(InventoryAnimationsConfig.class, CALLS_REAL_METHODS);
 	private final InventoryFadeOutOverlay overlay = new InventoryFadeOutOverlay(client, itemManager, config);
 
 	@Before
 	public void setUp()
 	{
-		when(config.easing()).thenReturn(Easing.LINEAR);
+		doReturn(Easing.LINEAR).when(config).easing();
 		when(client.getWidget(InterfaceID.Inventory.ITEMS)).thenReturn(items);
 		when(items.getChild(SLOT)).thenReturn(slot);
 		when(slot.getBounds()).thenReturn(new Rectangle(40, 60, 36, 32));
@@ -90,7 +94,7 @@ public class InventoryFadeOutOverlayTest
 	@Test
 	public void appliesConfiguredEasingToAlpha()
 	{
-		when(config.easing()).thenReturn(Easing.EASE_IN_CUBIC);
+		doReturn(Easing.EASE_IN_CUBIC).when(config).easing();
 		overlay.add(SLOT, SHARK, T0);
 
 		overlay.render(graphics, T0);
@@ -100,7 +104,57 @@ public class InventoryFadeOutOverlayTest
 		verify(graphics, atLeastOnce()).setComposite(alpha.capture());
 		final float middle = ((AlphaComposite) alpha.getAllValues().get(2)).getAlpha();
 		// Linear would give half the starting alpha; cubic ease-in has only faded by 1/8
-		assertEquals(InventoryFadeOutOverlay.START_ALPHA * 7 / 8, middle, 0.001f);
+		assertEquals(START_ALPHA * 7 / 8, middle, 0.001f);
+	}
+
+	private float alphaAt(int draw)
+	{
+		final ArgumentCaptor<Composite> alpha = ArgumentCaptor.forClass(Composite.class);
+		verify(graphics, atLeastOnce()).setComposite(alpha.capture());
+		return ((AlphaComposite) alpha.getAllValues().get(draw)).getAlpha();
+	}
+
+	@Test
+	public void disabledFadeOutDrawsNothing()
+	{
+		doReturn(false).when(config).fadeOut();
+
+		overlay.add(SLOT, SHARK, T0);
+		overlay.render(graphics, T0);
+
+		verifyDrawn(0);
+	}
+
+	@Test
+	public void usesConfiguredDurationAndStartingVisibility()
+	{
+		doReturn(100).when(config).fadeOutDuration();
+		doReturn(80).when(config).fadeOutVisibility();
+		overlay.add(SLOT, SHARK, T0);
+
+		overlay.render(graphics, T0);
+		overlay.render(graphics, T0 + 50 * MS);
+		overlay.render(graphics, T0 + 100 * MS);
+
+		verifyDrawn(2);
+		assertEquals(0.8f, alphaAt(0), 0.001f);
+		assertEquals(0.4f, alphaAt(2), 0.001f);
+	}
+
+	@Test
+	public void changingSettingsDoesNotAffectAFadeInProgress()
+	{
+		overlay.add(SLOT, SHARK, T0);
+		overlay.render(graphics, T0);
+
+		doReturn(false).when(config).fadeOut();
+		doReturn(600).when(config).fadeOutDuration();
+		doReturn(100).when(config).fadeOutVisibility();
+		overlay.render(graphics, T0 + DURATION_NANOS / 2);
+		overlay.render(graphics, T0 + DURATION_NANOS + MS);
+
+		verifyDrawn(2);
+		assertEquals(START_ALPHA / 2, alphaAt(2), 0.001f);
 	}
 
 	@Test
@@ -116,7 +170,7 @@ public class InventoryFadeOutOverlayTest
 		verify(graphics, atLeastOnce()).setComposite(alpha.capture());
 		final float first = ((AlphaComposite) alpha.getAllValues().get(0)).getAlpha();
 		final float middle = ((AlphaComposite) alpha.getAllValues().get(2)).getAlpha();
-		assertEquals(InventoryFadeOutOverlay.START_ALPHA, first, 0.001f);
+		assertEquals(START_ALPHA, first, 0.001f);
 		assertTrue(middle > 0 && middle < first);
 	}
 

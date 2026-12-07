@@ -28,6 +28,7 @@ package com.inventoryanimations;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
 import net.runelite.api.Client;
 import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.widgets.Widget;
@@ -43,9 +44,6 @@ import net.runelite.api.widgets.Widget;
  */
 class InventoryFadeIn
 {
-	static final long DURATION_NANOS = 250_000_000L;
-	/** Widget opacity when the fade begins; 0 is opaque and 255 is invisible. */
-	static final int START_OPACITY = 170;
 	/** How long to wait for the redraw of a slot before giving up on its pending fade. */
 	static final long PENDING_TIMEOUT_NANOS = 1_000_000_000L;
 	private static final int UNSET = -1;
@@ -54,6 +52,10 @@ class InventoryFadeIn
 	{
 		private final int itemId;
 		private final long registered;
+		/** Settings are fixed when the fade is registered, so changing them never disturbs a running fade. */
+		private final long duration;
+		/** Widget opacity when the fade begins; 0 is opaque and 255 is invisible. */
+		private final int startOpacity;
 		private boolean begun;
 		private long start;
 		private Widget widget;
@@ -62,10 +64,12 @@ class InventoryFadeIn
 		/** The opacity we last wrote, or UNSET if we have not written to the current widget. */
 		private int applied = UNSET;
 
-		private Fade(int itemId, long registered)
+		private Fade(int itemId, long registered, long duration, int startOpacity)
 		{
 			this.itemId = itemId;
 			this.registered = registered;
+			this.duration = duration;
+			this.startOpacity = startOpacity;
 		}
 	}
 
@@ -82,6 +86,11 @@ class InventoryFadeIn
 	/** Registers a fade for an item that has just appeared in a slot; it begins once the slot is redrawn. */
 	void expect(int slot, int itemId, long now)
 	{
+		if (!config.fadeIn())
+		{
+			return;
+		}
+
 		final Fade existing = fades.get(slot);
 		if (existing != null && existing.itemId == itemId)
 		{
@@ -89,7 +98,9 @@ class InventoryFadeIn
 		}
 
 		cancel(slot);
-		fades.put(slot, new Fade(itemId, now));
+		fades.put(slot, new Fade(itemId, now,
+			TimeUnit.MILLISECONDS.toNanos(config.fadeInDuration()),
+			255 * (100 - config.fadeInVisibility()) / 100));
 	}
 
 	void cancel(int slot)
@@ -186,14 +197,14 @@ class InventoryFadeIn
 			fade.original = current;
 		}
 
-		final float progress = (now - fade.start) / (float) DURATION_NANOS;
-		if (!visible || progress >= 1f || fade.original >= START_OPACITY)
+		final float progress = (now - fade.start) / (float) fade.duration;
+		if (!visible || progress >= 1f || fade.original >= fade.startOpacity)
 		{
 			restore(fade);
 			return true;
 		}
 
-		fade.applied = START_OPACITY + (int) ((fade.original - START_OPACITY) * config.easing().apply(progress));
+		fade.applied = fade.startOpacity + (int) ((fade.original - fade.startOpacity) * config.easing().apply(progress));
 		slot.setOpacity(fade.applied);
 		return false;
 	}

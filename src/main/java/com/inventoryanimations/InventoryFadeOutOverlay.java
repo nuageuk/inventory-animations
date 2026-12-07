@@ -32,6 +32,7 @@ import java.awt.Rectangle;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
 import javax.inject.Inject;
 import net.runelite.api.Client;
 import net.runelite.api.Item;
@@ -49,8 +50,6 @@ import net.runelite.client.ui.overlay.OverlayPosition;
  */
 class InventoryFadeOutOverlay extends Overlay
 {
-	static final long DURATION_NANOS = 250_000_000L;
-	static final float START_ALPHA = 0.6f;
 	/** How long to wait for a slot to be redrawn as empty before giving up on its pending ghost. */
 	static final long PENDING_TIMEOUT_NANOS = 1_000_000_000L;
 
@@ -58,12 +57,17 @@ class InventoryFadeOutOverlay extends Overlay
 	{
 		private final Item item;
 		private final long registered;
+		/** Settings are fixed when the ghost is registered, so changing them never disturbs a running fade. */
+		private final long duration;
+		private final float startAlpha;
 		private long start;
 
-		private Ghost(Item item, long registered)
+		private Ghost(Item item, long registered, long duration, float startAlpha)
 		{
 			this.item = item;
 			this.registered = registered;
+			this.duration = duration;
+			this.startAlpha = startAlpha;
 		}
 	}
 
@@ -86,7 +90,14 @@ class InventoryFadeOutOverlay extends Overlay
 	/** Registers a ghost for an item that has just left a slot; it is drawn once the slot is redrawn empty. */
 	void add(int slot, Item item, long now)
 	{
-		ghosts.put(slot, new Ghost(item, now));
+		if (!config.fadeOut())
+		{
+			return;
+		}
+
+		ghosts.put(slot, new Ghost(item, now,
+			TimeUnit.MILLISECONDS.toNanos(config.fadeOutDuration()),
+			config.fadeOutVisibility() / 100f));
 	}
 
 	void cancel(int slot)
@@ -135,7 +146,7 @@ class InventoryFadeOutOverlay extends Overlay
 			{
 				ghost.start = now;
 			}
-			draw(graphics, ghost, slot.getBounds(), (now - ghost.start) / (float) DURATION_NANOS);
+			draw(graphics, ghost, slot.getBounds(), (now - ghost.start) / (float) ghost.duration);
 		}
 	}
 
@@ -147,12 +158,12 @@ class InventoryFadeOutOverlay extends Overlay
 		}
 
 		// A slot that is no longer empty has received something new
-		return slot.isHidden() && now - ghost.start < DURATION_NANOS;
+		return slot.isHidden() && now - ghost.start < ghost.duration;
 	}
 
 	private void draw(Graphics2D graphics, Ghost ghost, Rectangle bounds, float progress)
 	{
-		graphics.setComposite(AlphaComposite.SrcOver.derive(START_ALPHA * (1f - config.easing().apply(progress))));
+		graphics.setComposite(AlphaComposite.SrcOver.derive(ghost.startAlpha * (1f - config.easing().apply(progress))));
 		graphics.drawImage(itemManager.getImage(ghost.item.getId(), ghost.item.getQuantity(), ghost.item.getQuantity() > 1), bounds.x, bounds.y, null);
 		graphics.setComposite(AlphaComposite.SrcOver);
 	}

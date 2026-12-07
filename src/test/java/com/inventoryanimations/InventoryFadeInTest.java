@@ -33,13 +33,13 @@ import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.widgets.Widget;
 import org.junit.Before;
 import org.junit.Test;
-import static com.inventoryanimations.InventoryFadeIn.DURATION_NANOS;
 import static com.inventoryanimations.InventoryFadeIn.PENDING_TIMEOUT_NANOS;
-import static com.inventoryanimations.InventoryFadeIn.START_OPACITY;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.Mockito.CALLS_REAL_METHODS;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -47,6 +47,9 @@ import static org.mockito.Mockito.when;
 public class InventoryFadeInTest
 {
 	private static final long MS = 1_000_000L;
+	/** The defaults of the fade-in settings, which the tests below rely on unless they override them. */
+	private static final long DURATION_NANOS = 250 * MS;
+	private static final int START_OPACITY = 170;
 	private static final int SLOT = 3;
 	private static final int ITEM = 385;
 	private static final int OTHER_ITEM = 379;
@@ -54,7 +57,7 @@ public class InventoryFadeInTest
 
 	private final Client client = mock(Client.class);
 	private final Widget items = mock(Widget.class);
-	private final InventoryAnimationsConfig config = mock(InventoryAnimationsConfig.class);
+	private final InventoryAnimationsConfig config = mock(InventoryAnimationsConfig.class, CALLS_REAL_METHODS);
 	private final InventoryFadeIn fadeIn = new InventoryFadeIn(client, config);
 
 	private final Map<Widget, AtomicInteger> opacities = new HashMap<>();
@@ -96,7 +99,7 @@ public class InventoryFadeInTest
 	@Before
 	public void setUp()
 	{
-		when(config.easing()).thenReturn(Easing.LINEAR);
+		doReturn(Easing.LINEAR).when(config).easing();
 		when(client.getWidget(InterfaceID.Inventory.ITEMS)).thenReturn(items);
 		showSlot(newSlot(SLOT, ITEM, 0));
 	}
@@ -118,13 +121,55 @@ public class InventoryFadeInTest
 	@Test
 	public void appliesConfiguredEasingToOpacity()
 	{
-		when(config.easing()).thenReturn(Easing.EASE_IN_CUBIC);
+		doReturn(Easing.EASE_IN_CUBIC).when(config).easing();
 		appearAndDraw(0);
 
 		fadeIn.update(DURATION_NANOS / 2);
 
 		// Linear would give 85; cubic ease-in is only 1/8 of the way there
 		assertEquals(START_OPACITY - START_OPACITY / 8, opacity.get());
+	}
+
+	@Test
+	public void disabledFadeInLeavesTheSlotUntouched()
+	{
+		doReturn(false).when(config).fadeIn();
+
+		appearAndDraw(0);
+		fadeIn.update(DURATION_NANOS / 2);
+
+		verify(slot, never()).setOpacity(anyInt());
+	}
+
+	@Test
+	public void usesConfiguredDurationAndStartingVisibility()
+	{
+		doReturn(100).when(config).fadeInDuration();
+		doReturn(0).when(config).fadeInVisibility();
+
+		appearAndDraw(0);
+		assertEquals(255, opacity.get());
+
+		fadeIn.update(50 * MS);
+		assertEquals(128, opacity.get());
+
+		fadeIn.update(100 * MS);
+		assertEquals(0, opacity.get());
+	}
+
+	@Test
+	public void changingSettingsDoesNotAffectAFadeInProgress()
+	{
+		appearAndDraw(0);
+
+		doReturn(false).when(config).fadeIn();
+		doReturn(600).when(config).fadeInDuration();
+		doReturn(100).when(config).fadeInVisibility();
+		fadeIn.update(DURATION_NANOS / 2);
+		assertEquals(START_OPACITY / 2, opacity.get());
+
+		fadeIn.update(DURATION_NANOS);
+		assertEquals(0, opacity.get());
 	}
 
 	@Test

@@ -28,19 +28,117 @@ package com.inventoryanimations;
 import net.runelite.client.config.Config;
 import net.runelite.client.config.ConfigGroup;
 import net.runelite.client.config.ConfigItem;
+import net.runelite.client.config.ConfigSection;
+import net.runelite.client.config.Range;
+import net.runelite.client.config.Units;
 
 @ConfigGroup(InventoryAnimationsConfig.GROUP)
 public interface InventoryAnimationsConfig extends Config
 {
 	String GROUP = "inventoryanimations";
 
+	@ConfigSection(
+		name = "Fade in",
+		description = "Items appearing in the inventory",
+		position = 1
+	)
+	String FADE_IN_SECTION = "fadeInSection";
+
+	@ConfigSection(
+		name = "Fade out",
+		description = "Items leaving the inventory",
+		position = 2
+	)
+	String FADE_OUT_SECTION = "fadeOutSection";
+
 	@ConfigItem(
 		keyName = "easing",
 		name = "Easing",
-		description = "How the fade-in and fade-out animations accelerate over their duration"
+		description = "How the fade-in and fade-out animations accelerate over their duration",
+		position = 0
 	)
 	default Easing easing()
 	{
 		return Easing.EASE_OUT_CUBIC;
+	}
+
+	@ConfigItem(
+		keyName = "fadeIn",
+		name = "Enabled",
+		description = "Fade items in when they appear in the inventory",
+		section = FADE_IN_SECTION,
+		position = 0
+	)
+	default boolean fadeIn()
+	{
+		return true;
+	}
+
+	@Range(min = 50, max = 600)
+	@Units(Units.MILLISECONDS)
+	@ConfigItem(
+		keyName = "fadeInDuration",
+		name = "Duration",
+		description = "How long the fade-in lasts",
+		section = FADE_IN_SECTION,
+		position = 1
+	)
+	default int fadeInDuration()
+	{
+		return 250;
+	}
+
+	@Range(max = 100)
+	@Units(Units.PERCENT)
+	@ConfigItem(
+		keyName = "fadeInVisibility",
+		name = "Starting visibility",
+		description = "How visible the item is when the fade-in begins",
+		section = FADE_IN_SECTION,
+		position = 2
+	)
+	default int fadeInVisibility()
+	{
+		return 33;
+	}
+
+	@ConfigItem(
+		keyName = "fadeOut",
+		name = "Enabled",
+		description = "Fade items out when they leave the inventory",
+		section = FADE_OUT_SECTION,
+		position = 0
+	)
+	default boolean fadeOut()
+	{
+		return true;
+	}
+
+	@Range(min = 50, max = 600)
+	@Units(Units.MILLISECONDS)
+	@ConfigItem(
+		keyName = "fadeOutDuration",
+		name = "Duration",
+		description = "How long the fade-out lasts",
+		section = FADE_OUT_SECTION,
+		position = 1
+	)
+	default int fadeOutDuration()
+	{
+		return 250;
+	}
+
+	@Range(max = 100)
+	@Units(Units.PERCENT)
+	@ConfigItem(
+		keyName = "fadeOutVisibility",
+		name = "Starting visibility",
+		description = "How visible the item is when the fade-out begins",
+		section = FADE_OUT_SECTION,
+		position = 2
+	)
+	default int fadeOutVisibility()
+	{
+		return 60;
 	}
 }
