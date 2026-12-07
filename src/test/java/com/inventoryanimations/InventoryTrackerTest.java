@@ -1,0 +1,154 @@
+/*
+ * Copyright (c) 2026, Oliver <oliver.boniface7@gmail.com>
+ * All rights reserved.
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions are met:
+ *
+ * * Redistributions of source code must retain the above copyright notice, this
+ *   list of conditions and the following disclaimer.
+ *
+ * * Redistributions in binary form must reproduce the above copyright notice,
+ *   this list of conditions and the following disclaimer in the documentation
+ *   and/or other materials provided with the distribution.
+ *
+ * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+ * AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+ * IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+ * DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+ * FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+ * DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+ * SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+ * CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+ * OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+ * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ */
+package com.inventoryanimations;
+
+import java.util.Arrays;
+import net.runelite.api.Item;
+import org.junit.Before;
+import org.junit.Test;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
+
+public class InventoryTrackerTest
+{
+	private static final int SHARK = 385;
+	private static final int LOBSTER = 379;
+	private static final int COINS = 995;
+
+	private final InventoryTracker tracker = new InventoryTracker();
+
+	/** Builds an inventory from consecutive (id, quantity) pairs, one pair per slot. */
+	private static Item[] inventory(int... idQuantityPairs)
+	{
+		final Item[] items = new Item[idQuantityPairs.length / 2];
+		for (int i = 0; i < items.length; i++)
+		{
+			items[i] = new Item(idQuantityPairs[i * 2], idQuantityPairs[i * 2 + 1]);
+		}
+		return items;
+	}
+
+	@Before
+	public void baseline()
+	{
+		tracker.update(inventory(SHARK, 1, SHARK, 1, -1, 0, -1, 0, COINS, 100));
+	}
+
+	@Test
+	public void firstSnapshotIsBaseline()
+	{
+		final InventoryTracker fresh = new InventoryTracker();
+		final InventoryTracker.Changes changes = fresh.update(inventory(SHARK, 1));
+		assertTrue(changes.changed.isEmpty());
+		assertTrue(changes.appeared.isEmpty());
+	}
+
+	@Test
+	public void snapshotAfterResetIsBaseline()
+	{
+		tracker.reset();
+		assertTrue(tracker.update(inventory(LOBSTER, 1, -1, 0)).appeared.isEmpty());
+	}
+
+	@Test
+	public void unchangedInventoryReportsNothing()
+	{
+		final InventoryTracker.Changes changes = tracker.update(inventory(SHARK, 1, SHARK, 1, -1, 0, -1, 0, COINS, 100));
+		assertTrue(changes.changed.isEmpty());
+		assertTrue(changes.appeared.isEmpty());
+	}
+
+	@Test
+	public void pickedUpItemAppears()
+	{
+		final InventoryTracker.Changes changes = tracker.update(inventory(SHARK, 1, SHARK, 1, LOBSTER, 1, -1, 0, COINS, 100));
+		assertEquals(Arrays.asList(2), changes.changed);
+		assertEquals(Arrays.asList(2), changes.appeared);
+	}
+
+	@Test
+	public void removedItemChangesButDoesNotAppear()
+	{
+		final InventoryTracker.Changes changes = tracker.update(inventory(-1, 0, SHARK, 1, -1, 0, -1, 0, COINS, 100));
+		assertEquals(Arrays.asList(0), changes.changed);
+		assertTrue(changes.appeared.isEmpty());
+	}
+
+	@Test
+	public void stackQuantityChangeDoesNotAppear()
+	{
+		final InventoryTracker.Changes changes = tracker.update(inventory(SHARK, 1, SHARK, 1, -1, 0, -1, 0, COINS, 250));
+		assertEquals(Arrays.asList(4), changes.changed);
+		assertTrue(changes.appeared.isEmpty());
+	}
+
+	@Test
+	public void movedItemDoesNotAppear()
+	{
+		final InventoryTracker.Changes changes = tracker.update(inventory(-1, 0, SHARK, 1, SHARK, 1, -1, 0, COINS, 100));
+		assertEquals(Arrays.asList(0, 2), changes.changed);
+		assertTrue(changes.appeared.isEmpty());
+	}
+
+	@Test
+	public void swappedItemsDoNotAppear()
+	{
+		final InventoryTracker.Changes changes = tracker.update(inventory(COINS, 100, SHARK, 1, -1, 0, -1, 0, SHARK, 1));
+		assertEquals(Arrays.asList(0, 4), changes.changed);
+		assertTrue(changes.appeared.isEmpty());
+	}
+
+	@Test
+	public void movingOneOfSeveralDuplicatesDoesNotAppear()
+	{
+		final InventoryTracker.Changes changes = tracker.update(inventory(SHARK, 1, -1, 0, SHARK, 1, -1, 0, COINS, 100));
+		assertTrue(changes.appeared.isEmpty());
+	}
+
+	@Test
+	public void duplicateArrivalsBeyondDeparturesAppear()
+	{
+		// One shark moves from slot 0 to slot 2 while a second and third arrive
+		final InventoryTracker.Changes changes = tracker.update(inventory(-1, 0, SHARK, 1, SHARK, 1, SHARK, 1, COINS, 100));
+		assertEquals(Arrays.asList(0, 2, 3), changes.changed);
+		assertEquals(Arrays.asList(3), changes.appeared);
+	}
+
+	@Test
+	public void replacedItemAppearsAsNewItem()
+	{
+		final InventoryTracker.Changes changes = tracker.update(inventory(SHARK, 1, LOBSTER, 1, -1, 0, -1, 0, COINS, 100));
+		assertEquals(Arrays.asList(1), changes.appeared);
+	}
+
+	@Test
+	public void stackSplitAppearsBecauseQuantityDiffers()
+	{
+		// 100 coins become 60 + 40: the 40 is a new stack in a new slot
+		final InventoryTracker.Changes changes = tracker.update(inventory(SHARK, 1, SHARK, 1, -1, 0, COINS, 40, COINS, 60));
+		assertEquals(Arrays.asList(3), changes.appeared);
+	}
+}

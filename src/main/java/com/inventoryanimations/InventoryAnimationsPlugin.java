@@ -25,9 +25,20 @@
  */
 package com.inventoryanimations;
 
+import javax.inject.Inject;
+import lombok.extern.slf4j.Slf4j;
+import net.runelite.api.Client;
+import net.runelite.api.GameState;
+import net.runelite.api.ItemContainer;
+import net.runelite.api.events.GameStateChanged;
+import net.runelite.api.events.ItemContainerChanged;
+import net.runelite.api.gameval.InventoryID;
+import net.runelite.client.callback.ClientThread;
+import net.runelite.client.eventbus.Subscribe;
 import net.runelite.client.plugins.Plugin;
 import net.runelite.client.plugins.PluginDescriptor;
 
+@Slf4j
 @PluginDescriptor(
 	name = "Inventory Animations",
 	description = "Smooth, optional fade animations when items appear in your inventory.",
@@ -35,4 +46,57 @@ import net.runelite.client.plugins.PluginDescriptor;
 )
 public class InventoryAnimationsPlugin extends Plugin
 {
+	@Inject
+	private Client client;
+
+	@Inject
+	private ClientThread clientThread;
+
+	private final InventoryTracker tracker = new InventoryTracker();
+
+	@Override
+	protected void startUp()
+	{
+		// Seed the baseline so enabling the plugin mid-session does not animate the whole inventory
+		clientThread.invoke(() ->
+		{
+			final ItemContainer inventory = client.getItemContainer(InventoryID.INV);
+			if (inventory != null)
+			{
+				tracker.update(inventory.getItems());
+			}
+		});
+	}
+
+	@Override
+	protected void shutDown()
+	{
+		clientThread.invoke(tracker::reset);
+	}
+
+	@Subscribe
+	public void onGameStateChanged(GameStateChanged event)
+	{
+		// The server resends the inventory when logging in or hopping, which becomes the new baseline
+		final GameState state = event.getGameState();
+		if (state != GameState.LOGGED_IN && state != GameState.LOADING)
+		{
+			tracker.reset();
+		}
+	}
+
+	@Subscribe
+	public void onItemContainerChanged(ItemContainerChanged event)
+	{
+		if (event.getContainerId() != InventoryID.INV)
+		{
+			return;
+		}
+
+		final InventoryTracker.Changes changes = tracker.update(event.getItemContainer().getItems());
+		if (!changes.appeared.isEmpty())
+		{
+			log.debug("Inventory slots appeared: {}", changes.appeared);
+		}
+	}
 }
