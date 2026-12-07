@@ -51,10 +51,10 @@ final class InventorySlots
 		return bankside != null && !bankside.isHidden();
 	}
 
-	static boolean isSlot(Widget widget)
+	/** Whether the slot belongs to the inventory the player is looking at, rather than the one hidden behind it. */
+	static boolean isActive(Client client, Widget slot)
 	{
-		final int parent = widget.getParentId();
-		return parent == InterfaceID.Inventory.ITEMS || parent == InterfaceID.Bankside.ITEMS;
+		return slot.getParentId() == (isBanking(client) ? InterfaceID.Bankside.ITEMS : InterfaceID.Inventory.ITEMS);
 	}
 
 	/** Empty inventory slots are hidden, but those beside the bank are instead drawn showing the empty slot item. */

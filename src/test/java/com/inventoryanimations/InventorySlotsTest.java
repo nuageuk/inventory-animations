@@ -89,11 +89,22 @@ public class InventorySlotsTest
 	}
 
 	@Test
-	public void recognisesInventorySlotsButNotTheBanksOwnItems()
+	public void onlyTheSlotsOnScreenAreActive()
 	{
-		assertTrue(InventorySlots.isSlot(slotUnder(InterfaceID.Inventory.ITEMS, 385, false)));
-		assertTrue(InventorySlots.isSlot(slotUnder(InterfaceID.Bankside.ITEMS, 385, false)));
-		assertFalse(InventorySlots.isSlot(slotUnder(InterfaceID.Bankmain.ITEMS, 385, false)));
+		final Widget main = slotUnder(InterfaceID.Inventory.ITEMS, 385, false);
+		final Widget side = slotUnder(InterfaceID.Bankside.ITEMS, 385, false);
+		final Widget bank = slotUnder(InterfaceID.Bankmain.ITEMS, 385, false);
+
+		assertTrue(InventorySlots.isActive(client, main));
+		assertFalse(InventorySlots.isActive(client, side));
+		assertFalse(InventorySlots.isActive(client, bank));
+
+		// Both inventories can be visible for a moment while the bank opens, but the bank's counts
+		when(client.getWidget(InterfaceID.Bankside.ITEMS)).thenReturn(bankside);
+
+		assertFalse(InventorySlots.isActive(client, main));
+		assertTrue(InventorySlots.isActive(client, side));
+		assertFalse(InventorySlots.isActive(client, bank));
 	}
 
 	@Test

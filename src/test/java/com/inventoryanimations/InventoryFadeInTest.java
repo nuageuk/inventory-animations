@@ -612,6 +612,152 @@ public class InventoryFadeInTest
 		verify(scaleIn).remove(SLOT);
 	}
 
+	/** A slot beside the bank, which is drawn showing the empty slot item until the client redraws it. */
+	private Widget banksideSlot(int index, int shownItemId)
+	{
+		final Widget widget = newSlot(index, shownItemId, 255);
+		when(widget.getParentId()).thenReturn(InterfaceID.Bankside.ITEMS);
+		when(bankside.getChild(index)).thenReturn(widget);
+		return widget;
+	}
+
+	/** A slot of the inventory hidden behind the bank, which the client still redraws. */
+	private Widget hiddenMainSlot(int index, int itemId)
+	{
+		final Widget widget = newSlot(index, itemId, 0);
+		when(widget.isHidden()).thenReturn(true);
+		when(items.getChild(index)).thenReturn(widget);
+		return widget;
+	}
+
+	private void bankOpen()
+	{
+		when(client.getWidget(InterfaceID.Bankside.ITEMS)).thenReturn(bankside);
+		when(items.isHidden()).thenReturn(true);
+	}
+
+	/** The bank redraws the slot some frames after the inventory event, and the update then binds the fade to it. */
+	private void redrawBanksideSlot(Widget side, int itemId)
+	{
+		when(side.getItemId()).thenReturn(itemId);
+		opacities.get(side).set(0);
+	}
+
+	@Test
+	public void hiddenInventoryRedrawWhileBankingDoesNotConsumeThePendingFade()
+	{
+		bankOpen();
+		final Widget side = banksideSlot(SLOT, EMPTY_SLOT_PLACEHOLDER);
+		final Widget main = hiddenMainSlot(SLOT, ITEM);
+		fadeIn.expect(SLOT, ITEM, 0);
+
+		fadeIn.onSlotDrawn(main, MS);
+		fadeIn.update(2 * MS);
+		verify(main, never()).setOpacity(anyInt());
+
+		redrawBanksideSlot(side, ITEM);
+		fadeIn.update(3 * MS);
+		assertEquals(START_OPACITY, opacities.get(side).get());
+
+		fadeIn.update(3 * MS + DURATION_NANOS);
+		assertEquals(0, opacities.get(side).get());
+	}
+
+	@Test
+	public void inventoryRedrawWhileBothInterfacesAreVisibleDoesNotTakeThePendingFade()
+	{
+		bankOpen();
+		when(items.isHidden()).thenReturn(false);
+		final Widget side = banksideSlot(SLOT, EMPTY_SLOT_PLACEHOLDER);
+		fadeIn.expect(SLOT, ITEM, 0);
+
+		// The slot is visible and shows the item, but the bank's copy is the one the player sees
+		fadeIn.onSlotDrawn(slot, MS);
+		verify(slot, never()).setOpacity(anyInt());
+
+		redrawBanksideSlot(side, ITEM);
+		fadeIn.update(2 * MS);
+		assertEquals(START_OPACITY, opacities.get(side).get());
+	}
+
+	@Test
+	public void hiddenSlotIsNotBegunEvenWithoutABank()
+	{
+		when(slot.isHidden()).thenReturn(true);
+		fadeIn.expect(SLOT, ITEM, 0);
+
+		fadeIn.onSlotDrawn(slot, MS);
+
+		verify(slot, never()).setOpacity(anyInt());
+	}
+
+	@Test
+	public void severalWithdrawalsInOneUpdateEachAnimateBesideTheBank()
+	{
+		bankOpen();
+		final int[] slots = {2, 3, 4};
+		final Widget[] sides = new Widget[slots.length];
+		for (int i = 0; i < slots.length; i++)
+		{
+			sides[i] = banksideSlot(slots[i], EMPTY_SLOT_PLACEHOLDER);
+			fadeIn.expect(slots[i], ITEM + i, 0);
+		}
+
+		// The hidden inventory is redrawn first and in the same frame, as observed
+		for (int i = slots.length - 1; i >= 0; i--)
+		{
+			fadeIn.onSlotDrawn(hiddenMainSlot(slots[i], ITEM + i), MS);
+		}
+		for (int i = 0; i < slots.length; i++)
+		{
+			redrawBanksideSlot(sides[i], ITEM + i);
+		}
+		fadeIn.update(2 * MS);
+
+		for (Widget side : sides)
+		{
+			assertEquals(START_OPACITY, opacities.get(side).get());
+		}
+	}
+
+	@Test
+	public void withdrawalsThatFillTheLastSlotsEachAnimateBesideTheBank()
+	{
+		bankOpen();
+		final Widget[] sides = {banksideSlot(26, EMPTY_SLOT_PLACEHOLDER), banksideSlot(27, EMPTY_SLOT_PLACEHOLDER)};
+		fadeIn.expect(26, ITEM, 0);
+		fadeIn.expect(27, ITEM, 0);
+
+		// Only the slots that received an item are registered, but the hidden inventory is redrawn whole
+		for (int index = 0; index < 28; index++)
+		{
+			fadeIn.onSlotDrawn(hiddenMainSlot(index, ITEM), MS);
+		}
+		redrawBanksideSlot(sides[0], ITEM);
+		redrawBanksideSlot(sides[1], ITEM);
+		fadeIn.update(2 * MS);
+
+		assertEquals(START_OPACITY, opacities.get(sides[0]).get());
+		assertEquals(START_OPACITY, opacities.get(sides[1]).get());
+	}
+
+	@Test
+	public void equipmentSwapReplacingAnItemInASlotAnimatesBesideTheBank()
+	{
+		bankOpen();
+		// The slot still holds the item that was worn into the bank's equipment, until it shows the replacement
+		final Widget side = banksideSlot(SLOT, OTHER_ITEM);
+		fadeIn.expect(SLOT, ITEM, 0);
+
+		fadeIn.onSlotDrawn(hiddenMainSlot(SLOT, ITEM), MS);
+		fadeIn.update(2 * MS);
+		verify(side, never()).setOpacity(anyInt());
+
+		redrawBanksideSlot(side, ITEM);
+		fadeIn.update(3 * MS);
+		assertEquals(START_OPACITY, opacities.get(side).get());
+	}
+
 	@Test
 	public void inventoryFadeIsNotBoundByTheUpdateAlone()
 	{

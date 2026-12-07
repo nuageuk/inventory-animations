@@ -173,7 +173,8 @@ class InventoryFadeIn
 	/** Call when the client has just drawn an inventory slot; begins or reapplies that slot's fade. */
 	void onSlotDrawn(Widget slot, long now)
 	{
-		if (slot == null || !InventorySlots.isSlot(slot))
+		// The inventory behind the bank is redrawn too, but its slots are not on screen and must not take the fade
+		if (slot == null || !InventorySlots.isActive(client, slot) || slot.isHidden())
 		{
 			return;
 		}
@@ -189,7 +190,7 @@ class InventoryFadeIn
 			begin(fade, slot, now);
 		}
 
-		if (step(fade, slot, !slot.isHidden(), now))
+		if (step(fade, slot, true, now))
 		{
 			fades.remove(slot.getIndex());
 		}
