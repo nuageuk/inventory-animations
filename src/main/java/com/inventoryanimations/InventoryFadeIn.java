@@ -25,6 +25,7 @@
  */
 package com.inventoryanimations;
 
+import java.awt.image.BufferedImage;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Map;
@@ -34,7 +35,9 @@ import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.widgets.Widget;
 
 /**
- * Fades newly appeared inventory items in by animating the opacity of their native slot widgets.
+ * Animates newly appeared inventory items in, by animating the opacity of their native slot widgets.
+ * Where an {@link InventoryScaleInOverlay} is available the native sprite is instead held invisible
+ * while the overlay draws it scaling up.
  * Only the opacity is touched, never the item, bounds or visibility, so clicks behave as normal.
  * Must be used from the client thread.
  * <p>
@@ -47,6 +50,7 @@ class InventoryFadeIn
 	/** How long to wait for the redraw of a slot before giving up on its pending fade. */
 	static final long PENDING_TIMEOUT_NANOS = 1_000_000_000L;
 	private static final int UNSET = -1;
+	private static final int HIDDEN = 255;
 
 	private static class Fade
 	{
@@ -58,6 +62,8 @@ class InventoryFadeIn
 		private final int startOpacity;
 		private boolean begun;
 		private long start;
+		/** Set when the overlay draws this item scaled in place of the native sprite, which is held invisible. */
+		private BufferedImage sprite;
 		private Widget widget;
 		/** The opacity the slot had before we touched it, or that another writer last set. */
 		private int original;
@@ -75,12 +81,20 @@ class InventoryFadeIn
 
 	private final Client client;
 	private final InventoryAnimationsConfig config;
+	/** Null when scaling is not in use, which leaves only the opacity fade. */
+	private final InventoryScaleInOverlay scaleIn;
 	private final Map<Integer, Fade> fades = new HashMap<>();
 
 	InventoryFadeIn(Client client, InventoryAnimationsConfig config)
 	{
+		this(client, config, null);
+	}
+
+	InventoryFadeIn(Client client, InventoryAnimationsConfig config, InventoryScaleInOverlay scaleIn)
+	{
 		this.client = client;
 		this.config = config;
+		this.scaleIn = scaleIn;
 	}
 
 	/** Registers a fade for an item that has just appeared in a slot; it begins once the slot is redrawn. */
@@ -136,6 +150,8 @@ class InventoryFadeIn
 		{
 			fade.begun = true;
 			fade.start = now;
+			// The native sprite is only suppressed if there is a replacement ready to draw; otherwise this fades
+			fade.sprite = scaleIn == null ? null : scaleIn.sprite(slot);
 		}
 
 		if (step(fade, slot, !slot.isHidden(), now))
@@ -171,6 +187,10 @@ class InventoryFadeIn
 			if (slot == null)
 			{
 				// The widgets have been torn down, so there is nothing left to restore
+				if (fade.sprite != null)
+				{
+					scaleIn.remove(entry.getKey());
+				}
 				it.remove();
 			}
 			else if (step(fade, slot, visible, now))
@@ -198,19 +218,41 @@ class InventoryFadeIn
 		}
 
 		final float progress = (now - fade.start) / (float) fade.duration;
-		if (!visible || progress >= 1f || fade.original >= fade.startOpacity)
+		final int hidden = fade.sprite == null ? fade.startOpacity : HIDDEN;
+		if (!visible || progress >= 1f || fade.original >= hidden || (fade.sprite != null && isDragged(slot)))
 		{
 			restore(fade);
 			return true;
 		}
 
-		fade.applied = fade.startOpacity + (int) ((fade.original - fade.startOpacity) * config.easing().apply(progress));
+		final float eased = config.easing().apply(progress);
+		if (fade.sprite == null)
+		{
+			fade.applied = fade.startOpacity + (int) ((fade.original - fade.startOpacity) * eased);
+		}
+		else
+		{
+			fade.applied = HIDDEN;
+			scaleIn.show(slot, fade.sprite, InventoryScaleInOverlay.START_SCALE + (1f - InventoryScaleInOverlay.START_SCALE) * eased);
+		}
 		slot.setOpacity(fade.applied);
 		return false;
 	}
 
+	/** A dragged slot is drawn natively at the cursor, so it must not be hidden. */
+	private boolean isDragged(Widget slot)
+	{
+		final Widget dragged = client.isDraggingWidget() ? client.getDraggedWidget() : null;
+		return dragged != null && dragged.getParentId() == slot.getParentId() && dragged.getIndex() == slot.getIndex();
+	}
+
 	private void restore(Fade fade)
 	{
+		if (fade.sprite != null)
+		{
+			scaleIn.remove(fade.widget.getIndex());
+		}
+
 		// Only undo our own write; if someone else has changed the opacity since, leave it alone
 		if (fade.applied != UNSET && fade.widget.getOpacity() == fade.applied)
 		{

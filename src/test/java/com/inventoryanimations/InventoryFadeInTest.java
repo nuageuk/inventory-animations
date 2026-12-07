@@ -25,6 +25,7 @@
  */
 package com.inventoryanimations;
 
+import java.awt.image.BufferedImage;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -37,6 +38,8 @@ import static com.inventoryanimations.InventoryFadeIn.PENDING_TIMEOUT_NANOS;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyFloat;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.CALLS_REAL_METHODS;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.doReturn;
@@ -58,7 +61,10 @@ public class InventoryFadeInTest
 	private final Client client = mock(Client.class);
 	private final Widget items = mock(Widget.class);
 	private final InventoryAnimationsConfig config = mock(InventoryAnimationsConfig.class, CALLS_REAL_METHODS);
+	private final InventoryScaleInOverlay scaleIn = mock(InventoryScaleInOverlay.class);
 	private final InventoryFadeIn fadeIn = new InventoryFadeIn(client, config);
+	private final InventoryFadeIn scalingFadeIn = new InventoryFadeIn(client, config, scaleIn);
+	private final BufferedImage sprite = new BufferedImage(36, 32, BufferedImage.TYPE_INT_ARGB);
 
 	private final Map<Widget, AtomicInteger> opacities = new HashMap<>();
 	private Widget slot;
@@ -128,6 +134,107 @@ public class InventoryFadeInTest
 
 		// Linear would give 85; cubic ease-in is only 1/8 of the way there
 		assertEquals(START_OPACITY - START_OPACITY / 8, opacity.get());
+	}
+
+	private void appearAndDrawScaled(long now)
+	{
+		when(scaleIn.sprite(slot)).thenReturn(sprite);
+		scalingFadeIn.expect(SLOT, ITEM, now);
+		scalingFadeIn.onSlotDrawn(slot, now);
+	}
+
+	@Test
+	public void scalesFromStartScaleWhileTheNativeSpriteIsHeldInvisible()
+	{
+		appearAndDrawScaled(0);
+		assertEquals(255, opacity.get());
+		verify(scaleIn).show(slot, sprite, 0.65f);
+
+		scalingFadeIn.update(DURATION_NANOS / 2);
+
+		assertEquals(255, opacity.get());
+		verify(scaleIn).show(slot, sprite, 0.825f);
+	}
+
+	@Test
+	public void finishedScaleRestoresTheNativeSpriteAndStopsDrawing()
+	{
+		appearAndDrawScaled(0);
+
+		scalingFadeIn.update(DURATION_NANOS);
+
+		assertEquals(0, opacity.get());
+		verify(scaleIn).remove(SLOT);
+	}
+
+	@Test
+	public void cancelledScaleRestoresTheNativeSpriteAndStopsDrawing()
+	{
+		appearAndDrawScaled(0);
+
+		scalingFadeIn.cancel(SLOT);
+
+		assertEquals(0, opacity.get());
+		verify(scaleIn).remove(SLOT);
+	}
+
+	@Test
+	public void restoreAllRestoresScaledSlots()
+	{
+		appearAndDrawScaled(0);
+
+		scalingFadeIn.restoreAll();
+
+		assertEquals(0, opacity.get());
+		verify(scaleIn).remove(SLOT);
+	}
+
+	@Test
+	public void draggedSlotIsRestoredInsteadOfHidden()
+	{
+		appearAndDrawScaled(0);
+		when(client.isDraggingWidget()).thenReturn(true);
+		when(client.getDraggedWidget()).thenReturn(slot);
+
+		scalingFadeIn.update(DURATION_NANOS / 2);
+
+		assertEquals(0, opacity.get());
+		verify(scaleIn).remove(SLOT);
+	}
+
+	@Test
+	public void tornDownWidgetsStopDrawing()
+	{
+		appearAndDrawScaled(0);
+		when(items.getChild(SLOT)).thenReturn(null);
+
+		scalingFadeIn.update(DURATION_NANOS / 2);
+
+		verify(scaleIn).remove(SLOT);
+	}
+
+	@Test
+	public void fadesInsteadWhenTheSpriteIsNotReady()
+	{
+		when(scaleIn.sprite(slot)).thenReturn(null);
+		scalingFadeIn.expect(SLOT, ITEM, 0);
+		scalingFadeIn.onSlotDrawn(slot, 0);
+
+		scalingFadeIn.update(DURATION_NANOS / 2);
+
+		assertEquals(START_OPACITY - START_OPACITY / 2, opacity.get());
+		verify(scaleIn, never()).show(eq(slot), eq(sprite), anyFloat());
+	}
+
+	@Test
+	public void slotHiddenByAnotherPluginIsNotScaled()
+	{
+		opacity.set(255);
+
+		appearAndDrawScaled(0);
+
+		assertEquals(255, opacity.get());
+		verify(scaleIn, never()).show(eq(slot), eq(sprite), anyFloat());
 	}
 
 	@Test
