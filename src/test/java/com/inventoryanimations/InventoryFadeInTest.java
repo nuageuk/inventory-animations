@@ -48,8 +48,8 @@ public class InventoryFadeInTest
 {
 	private static final long MS = 1_000_000L;
 	/** The defaults of the fade-in settings, which the tests below rely on unless they override them. */
-	private static final long DURATION_NANOS = 250 * MS;
-	private static final int START_OPACITY = 170;
+	private static final long DURATION_NANOS = 150 * MS;
+	private static final int START_OPACITY = 255;
 	private static final int SLOT = 3;
 	private static final int ITEM = 385;
 	private static final int OTHER_ITEM = 379;
@@ -166,7 +166,7 @@ public class InventoryFadeInTest
 		doReturn(600).when(config).fadeInDuration();
 		doReturn(100).when(config).fadeInVisibility();
 		fadeIn.update(DURATION_NANOS / 2);
-		assertEquals(START_OPACITY / 2, opacity.get());
+		assertEquals(START_OPACITY - START_OPACITY / 2, opacity.get());
 
 		fadeIn.update(DURATION_NANOS);
 		assertEquals(0, opacity.get());

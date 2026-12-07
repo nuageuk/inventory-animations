@@ -61,8 +61,8 @@ public class InventoryFadeOutOverlayTest
 	private static final long MS = 1_000_000L;
 	private static final long T0 = 10 * MS;
 	/** The defaults of the fade-out settings, which the tests below rely on unless they override them. */
-	private static final long DURATION_NANOS = 250 * MS;
-	private static final float START_ALPHA = 0.6f;
+	private static final long DURATION_NANOS = 150 * MS;
+	private static final float START_ALPHA = 1f;
 	private static final int SLOT = 5;
 	private static final Item SHARK = new Item(385, 1);
 

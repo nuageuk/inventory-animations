@@ -59,7 +59,7 @@ public interface InventoryAnimationsConfig extends Config
 	)
 	default Easing easing()
 	{
-		return Easing.EASE_OUT_CUBIC;
+		return Easing.EASE_IN_OUT_CUBIC;
 	}
 
 	@ConfigItem(
@@ -85,7 +85,7 @@ public interface InventoryAnimationsConfig extends Config
 	)
 	default int fadeInDuration()
 	{
-		return 250;
+		return 150;
 	}
 
 	@Range(max = 100)
@@ -99,7 +99,7 @@ public interface InventoryAnimationsConfig extends Config
 	)
 	default int fadeInVisibility()
 	{
-		return 33;
+		return 0;
 	}
 
 	@ConfigItem(
@@ -125,7 +125,7 @@ public interface InventoryAnimationsConfig extends Config
 	)
 	default int fadeOutDuration()
 	{
-		return 250;
+		return 150;
 	}
 
 	@Range(max = 100)
@@ -139,6 +139,6 @@ public interface InventoryAnimationsConfig extends Config
 	)
 	default int fadeOutVisibility()
 	{
-		return 60;
+		return 100;
 	}
 }
