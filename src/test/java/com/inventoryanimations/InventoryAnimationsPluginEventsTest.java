@@ -1,0 +1,224 @@
+/*
+ * Copyright (c) 2026, Oliver <oliver.boniface7@gmail.com>
+ * All rights reserved.
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions are met:
+ *
+ * * Redistributions of source code must retain the above copyright notice, this
+ *   list of conditions and the following disclaimer.
+ *
+ * * Redistributions in binary form must reproduce the above copyright notice,
+ *   this list of conditions and the following disclaimer in the documentation
+ *   and/or other materials provided with the distribution.
+ *
+ * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+ * AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+ * IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+ * DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+ * FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+ * DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+ * SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+ * CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+ * OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+ * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ */
+package com.inventoryanimations;
+
+import java.lang.reflect.Field;
+import net.runelite.api.Client;
+import net.runelite.api.EquipmentInventorySlot;
+import net.runelite.api.GameState;
+import net.runelite.api.Item;
+import net.runelite.api.ItemContainer;
+import net.runelite.api.events.GameStateChanged;
+import net.runelite.api.events.ItemContainerChanged;
+import net.runelite.api.gameval.InterfaceID;
+import net.runelite.api.gameval.InventoryID;
+import net.runelite.api.widgets.Widget;
+import net.runelite.client.callback.ClientThread;
+import net.runelite.client.ui.overlay.OverlayManager;
+import org.junit.Before;
+import org.junit.Test;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.CALLS_REAL_METHODS;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
+/** Checks which animations the plugin asks for as the inventory and equipment containers change. */
+public class InventoryAnimationsPluginEventsTest
+{
+	private static final int WEAPON = InventorySlots.EQUIPMENT_KEY + EquipmentInventorySlot.WEAPON.getSlotIdx();
+	private static final int AMMO = InventorySlots.EQUIPMENT_KEY + EquipmentInventorySlot.AMMO.getSlotIdx();
+	private static final int SWORD = 1277;
+	private static final int OTHER_SWORD = 1279;
+	private static final int ARROWS = 882;
+	private static final Item EMPTY = new Item(-1, 0);
+
+	private final Client client = mock(Client.class);
+	private final InventoryAnimationsConfig config = mock(InventoryAnimationsConfig.class, CALLS_REAL_METHODS);
+	private final InventoryFadeOutOverlay fadeOut = mock(InventoryFadeOutOverlay.class);
+	private final InventoryFadeIn fadeIn = mock(InventoryFadeIn.class);
+	private final InventoryAnimationsPlugin plugin = new InventoryAnimationsPlugin();
+
+	private void inject(String name, Object value) throws Exception
+	{
+		final Field field = InventoryAnimationsPlugin.class.getDeclaredField(name);
+		field.setAccessible(true);
+		field.set(plugin, value);
+	}
+
+	@Before
+	public void setUp() throws Exception
+	{
+		inject("client", client);
+		inject("clientThread", mock(ClientThread.class));
+		inject("overlayManager", mock(OverlayManager.class));
+		inject("config", config);
+		inject("fadeOut", fadeOut);
+		inject("scaleIn", mock(InventoryScaleInOverlay.class));
+		plugin.startUp();
+		inject("fadeIn", fadeIn);
+		worn(EMPTY, EMPTY);
+		verifyNoInteractions(fadeIn, fadeOut);
+	}
+
+	private static Item[] equipment(Item weapon, Item ammo)
+	{
+		final Item[] items = new Item[14];
+		java.util.Arrays.fill(items, EMPTY);
+		items[EquipmentInventorySlot.WEAPON.getSlotIdx()] = weapon;
+		items[EquipmentInventorySlot.AMMO.getSlotIdx()] = ammo;
+		return items;
+	}
+
+	private void change(int containerId, Item[] items)
+	{
+		final ItemContainer container = mock(ItemContainer.class);
+		when(container.getItems()).thenReturn(items);
+		plugin.onItemContainerChanged(new ItemContainerChanged(containerId, container));
+	}
+
+	private static GameStateChanged gameState(GameState state)
+	{
+		final GameStateChanged event = new GameStateChanged();
+		event.setGameState(state);
+		return event;
+	}
+
+	private void worn(Item weapon, Item ammo)
+	{
+		change(InventoryID.WORN, equipment(weapon, ammo));
+	}
+
+	@Test
+	public void afterLoggingOutTheNextSnapshotIsABaselineAndAnimatesNothing()
+	{
+		plugin.onGameStateChanged(gameState(GameState.LOGIN_SCREEN));
+		worn(new Item(SWORD, 1), new Item(ARROWS, 50));
+		// Logging out dropped the baseline, so what is worn after logging in is not new
+		verify(fadeIn, never()).expect(anyInt(), anyInt(), anyLong());
+		verify(fadeOut, never()).add(anyInt(), org.mockito.ArgumentMatchers.any(), anyLong());
+	}
+
+	@Test
+	public void equippingIntoAnEmptySlotFadesTheItemIn()
+	{
+		worn(new Item(SWORD, 1), EMPTY);
+
+		verify(fadeIn).expect(eq(WEAPON), eq(SWORD), anyLong());
+		verify(fadeOut, never()).add(anyInt(), org.mockito.ArgumentMatchers.any(), anyLong());
+	}
+
+	@Test
+	public void unequippingFadesAGhostOut()
+	{
+		worn(new Item(SWORD, 1), EMPTY);
+		worn(EMPTY, EMPTY);
+
+		verify(fadeOut).add(eq(WEAPON), org.mockito.ArgumentMatchers.argThat(item -> item.getId() == SWORD), anyLong());
+		verify(fadeIn).cancel(WEAPON);
+	}
+
+	@Test
+	public void replacingAnItemFadesTheNewOneInWithoutAGhostOfTheOldOne()
+	{
+		worn(new Item(SWORD, 1), EMPTY);
+		worn(new Item(OTHER_SWORD, 1), EMPTY);
+
+		verify(fadeIn).expect(eq(WEAPON), eq(OTHER_SWORD), anyLong());
+		verify(fadeOut, never()).add(anyInt(), org.mockito.ArgumentMatchers.any(), anyLong());
+		verify(fadeOut, org.mockito.Mockito.atLeastOnce()).cancel(WEAPON);
+	}
+
+	@Test
+	public void changingAStackOfAmmunitionPulsesRatherThanReplaces()
+	{
+		worn(EMPTY, new Item(ARROWS, 50));
+		worn(EMPTY, new Item(ARROWS, 49));
+
+		verify(fadeIn).pulse(eq(AMMO), org.mockito.ArgumentMatchers.argThat(item -> item.getQuantity() == 49), eq(false), anyLong());
+		verify(fadeIn, org.mockito.Mockito.times(1)).expect(eq(AMMO), eq(ARROWS), anyLong());
+	}
+
+	@Test
+	public void usingTheLastAmmunitionFadesItOut()
+	{
+		worn(EMPTY, new Item(ARROWS, 1));
+		worn(EMPTY, EMPTY);
+
+		verify(fadeOut).add(eq(AMMO), org.mockito.ArgumentMatchers.argThat(item -> item.getId() == ARROWS), anyLong());
+	}
+
+	@Test
+	public void equipmentSlotsNeverShareAnimationsWithTheInventorySlotsOfTheSameIndex()
+	{
+		change(InventoryID.INV, new Item[]{EMPTY, EMPTY, EMPTY, EMPTY});
+		change(InventoryID.INV, new Item[]{EMPTY, EMPTY, EMPTY, new Item(SWORD, 1)});
+
+		verify(fadeIn).expect(eq(3), eq(SWORD), anyLong());
+		verify(fadeIn, never()).expect(eq(WEAPON), anyInt(), anyLong());
+	}
+
+	@Test
+	public void equippingFromTheInventoryAnimatesBothSlotsIndependently()
+	{
+		change(InventoryID.INV, new Item[]{EMPTY, EMPTY, EMPTY, new Item(SWORD, 1)});
+		change(InventoryID.INV, new Item[]{EMPTY, EMPTY, EMPTY, EMPTY});
+		worn(new Item(SWORD, 1), EMPTY);
+
+		verify(fadeOut).add(eq(3), org.mockito.ArgumentMatchers.any(), anyLong());
+		verify(fadeIn).expect(eq(WEAPON), eq(SWORD), anyLong());
+	}
+
+	@Test
+	public void turningEquipmentAnimationsOffStillTracksTheBaseline()
+	{
+		doReturn(false).when(config).animateEquipment();
+		worn(new Item(SWORD, 1), EMPTY);
+		verifyNoInteractions(fadeIn, fadeOut);
+
+		doReturn(true).when(config).animateEquipment();
+		worn(new Item(SWORD, 1), EMPTY);
+		// Nothing changed since the sword was worn, so turning the setting on animates nothing
+		verifyNoInteractions(fadeIn, fadeOut);
+	}
+
+	@Test
+	public void equipmentFollowsTheBankingSetting()
+	{
+		final Widget bankside = mock(Widget.class);
+		when(client.getWidget(InterfaceID.Bankside.ITEMS)).thenReturn(bankside);
+		doReturn(false).when(config).animateWhileBanking();
+
+		worn(new Item(SWORD, 1), EMPTY);
+
+		verifyNoInteractions(fadeIn, fadeOut);
+	}
+}

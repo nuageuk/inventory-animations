@@ -48,6 +48,17 @@ public interface InventoryAnimationsConfig extends Config
 		return true;
 	}
 
+	@ConfigItem(
+		keyName = "animateEquipment",
+		name = "Animate equipment",
+		description = "Also animate items being equipped and unequipped in the worn equipment, equipment stats and bank equipment interfaces",
+		position = 1
+	)
+	default boolean animateEquipment()
+	{
+		return true;
+	}
+
 	@ConfigSection(
 		name = "Fade in",
 		description = "Items appearing in the inventory",

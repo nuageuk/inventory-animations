@@ -73,6 +73,7 @@ public class InventoryAnimationsPlugin extends Plugin
 	private InventoryScaleInOverlay scaleIn;
 
 	private final InventoryTracker tracker = new InventoryTracker();
+	private final InventoryTracker equipmentTracker = new InventoryTracker();
 	private InventoryFadeIn fadeIn;
 
 	@Provides
@@ -87,15 +88,21 @@ public class InventoryAnimationsPlugin extends Plugin
 		fadeIn = new InventoryFadeIn(client, config, scaleIn);
 		overlayManager.add(fadeOut);
 		overlayManager.add(scaleIn);
-		// Seed the baseline so enabling the plugin mid-session does not animate the whole inventory
+		// Seed the baselines so enabling the plugin mid-session does not animate everything already held
 		clientThread.invoke(() ->
 		{
-			final ItemContainer inventory = client.getItemContainer(InventoryID.INV);
-			if (inventory != null)
-			{
-				tracker.update(inventory.getItems());
-			}
+			seed(tracker, InventoryID.INV);
+			seed(equipmentTracker, InventoryID.WORN);
 		});
+	}
+
+	private void seed(InventoryTracker toSeed, int containerId)
+	{
+		final ItemContainer container = client.getItemContainer(containerId);
+		if (container != null)
+		{
+			toSeed.update(container.getItems());
+		}
 	}
 
 	@Override
@@ -106,6 +113,7 @@ public class InventoryAnimationsPlugin extends Plugin
 		clientThread.invoke(() ->
 		{
 			tracker.reset();
+			equipmentTracker.reset();
 			clearAnimations();
 		});
 	}
@@ -118,6 +126,7 @@ public class InventoryAnimationsPlugin extends Plugin
 		if (state != GameState.LOGGED_IN && state != GameState.LOADING)
 		{
 			tracker.reset();
+			equipmentTracker.reset();
 			clearAnimations();
 		}
 	}
@@ -150,34 +159,38 @@ public class InventoryAnimationsPlugin extends Plugin
 	@Subscribe
 	public void onItemContainerChanged(ItemContainerChanged event)
 	{
-		if (event.getContainerId() != InventoryID.INV)
+		final boolean equipment = event.getContainerId() == InventoryID.WORN;
+		if (!equipment && event.getContainerId() != InventoryID.INV)
 		{
 			return;
 		}
 
+		// Equipment is always tracked, so that switching animations on later does not animate what is already worn
 		final Item[] items = event.getItemContainer().getItems();
-		final InventoryTracker.Changes changes = tracker.update(items);
-		if (!config.animateWhileBanking() && InventorySlots.isBanking(client))
+		final InventoryTracker.Changes changes = (equipment ? equipmentTracker : tracker).update(items);
+		if (equipment && !config.animateEquipment() || !config.animateWhileBanking() && InventorySlots.isBanking(client))
 		{
 			return;
 		}
 
+		// Equipment slots are keyed above the inventory's, so that the two never share an animation
+		final int base = equipment ? InventorySlots.EQUIPMENT_KEY : 0;
 		final long now = System.nanoTime();
 		for (int slot : changes.changed)
 		{
-			fadeOut.cancel(slot);
+			fadeOut.cancel(base + slot);
 			if (!changes.appeared.contains(slot))
 			{
-				fadeIn.cancel(slot);
+				fadeIn.cancel(base + slot);
 			}
 		}
-		changes.removed.forEach((slot, item) -> fadeOut.add(slot, item, now));
+		changes.removed.forEach((slot, item) -> fadeOut.add(base + slot, item, now));
 		for (int slot : changes.appeared)
 		{
-			fadeIn.expect(slot, items[slot].getId(), now);
+			fadeIn.expect(base + slot, items[slot].getId(), now);
 		}
-		changes.increased.forEach(slot -> fadeIn.pulse(slot, items[slot], true, now));
-		changes.decreased.forEach(slot -> fadeIn.pulse(slot, items[slot], false, now));
+		changes.increased.forEach(slot -> fadeIn.pulse(base + slot, items[slot], true, now));
+		changes.decreased.forEach(slot -> fadeIn.pulse(base + slot, items[slot], false, now));
 	}
 
 	@Subscribe
