@@ -29,6 +29,7 @@ import java.awt.image.BufferedImage;
 import org.junit.Test;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertTrue;
 
 public class SpriteBlendTest
 {
@@ -55,7 +56,7 @@ public class SpriteBlendTest
 		from.setRGB(1, 1, 0);
 		final BufferedImage to = solid(4, 4, 0xFFABCDEF);
 		to.setRGB(2, 2, 0x01FEDCBA);
-		final SpriteBlend blend = new SpriteBlend(from, to);
+		final SpriteBlend blend = new SpriteBlend(from, to, false);
 
 		final BufferedImage start = blend.at(0f);
 		for (int y = 0; y < 4; y++)
@@ -79,7 +80,7 @@ public class SpriteBlendTest
 	@Test
 	public void twoOpaquePixelsStayOpaqueThroughout()
 	{
-		final SpriteBlend blend = new SpriteBlend(solid(2, 2, RED), solid(2, 2, BLUE));
+		final SpriteBlend blend = new SpriteBlend(solid(2, 2, RED), solid(2, 2, BLUE), false);
 
 		for (float t = 0f; t <= 1f; t += 0.125f)
 		{
@@ -92,7 +93,7 @@ public class SpriteBlendTest
 	@Test
 	public void aTransparentPixelFadesInWithItsColourIntactRatherThanDarkened()
 	{
-		final SpriteBlend blend = new SpriteBlend(solid(1, 1, 0), solid(1, 1, RED));
+		final SpriteBlend blend = new SpriteBlend(solid(1, 1, 0), solid(1, 1, RED), false);
 
 		final int pixel = blend.at(0.5f).getRGB(0, 0);
 
@@ -105,7 +106,7 @@ public class SpriteBlendTest
 	@Test
 	public void spritesOfDifferentSizesStayCentredOnTheSamePoint()
 	{
-		final SpriteBlend blend = new SpriteBlend(solid(2, 2, RED), solid(6, 4, BLUE));
+		final SpriteBlend blend = new SpriteBlend(solid(2, 2, RED), solid(6, 4, BLUE), false);
 
 		final BufferedImage start = blend.at(0f);
 		assertEquals(6, start.getWidth());
@@ -119,8 +120,63 @@ public class SpriteBlendTest
 	@Test
 	public void theResultIsReusedBetweenFrames()
 	{
-		final SpriteBlend blend = new SpriteBlend(solid(2, 2, RED), solid(2, 2, BLUE));
+		final SpriteBlend blend = new SpriteBlend(solid(2, 2, RED), solid(2, 2, BLUE), false);
 
 		assertSame(blend.at(0.25f), blend.at(0.75f));
+	}
+
+	private static final int GLASS = 0xFFCCCCCC;
+
+	/** A bottle 4 wide and 12 tall whose liquid fills the rows from the given one down. */
+	private static BufferedImage bottle(int liquidTop)
+	{
+		final BufferedImage image = new BufferedImage(4, 12, BufferedImage.TYPE_INT_ARGB);
+		for (int y = 0; y < 12; y++)
+		{
+			for (int x = 0; x < 4; x++)
+			{
+				image.setRGB(x, y, y >= liquidTop ? BLUE : GLASS);
+			}
+		}
+		return image;
+	}
+
+	@Test
+	public void aDrainingLiquidChangesTopToBottomAndLeavesTheRestStill()
+	{
+		final SpriteBlend blend = new SpriteBlend(bottle(4), bottle(8), true);
+
+		for (float t : new float[]{0.2f, 0.5f, 0.8f})
+		{
+			final BufferedImage frame = blend.at(t);
+			assertEquals("glass above the liquid is still", GLASS, frame.getRGB(1, 0));
+			assertEquals("liquid that stays is still", BLUE, frame.getRGB(1, 11));
+		}
+		// The change reaches the top changed row before the bottom one, which has not begun while the top has finished
+		final BufferedImage frame = blend.at(0.5f);
+		final int top = frame.getRGB(1, 4);
+		final int bottom = frame.getRGB(1, 7);
+		assertTrue("top row has changed more", (top & 0xFF) < (bottom & 0xFF));
+		assertEquals("the ends are exact", bottle(4).getRGB(1, 5), blend.at(0f).getRGB(1, 5));
+		assertEquals(bottle(8).getRGB(1, 5), blend.at(1f).getRGB(1, 5));
+		assertEquals(bottle(8).getRGB(1, 7), blend.at(1f).getRGB(1, 7));
+	}
+
+	@Test
+	public void aSpriteIsOnlyDrainedWhereThatIsAllowed()
+	{
+		final SpriteBlend blend = new SpriteBlend(bottle(4), bottle(8), false);
+		final BufferedImage frame = blend.at(0.5f);
+
+		assertEquals("every changed row is at the same stage", frame.getRGB(1, 4), frame.getRGB(1, 7));
+	}
+
+	@Test
+	public void aSpriteThatMostlyChangesIsCrossfadedAsAWhole()
+	{
+		final SpriteBlend blend = new SpriteBlend(bottle(1), bottle(11), true);
+		final BufferedImage frame = blend.at(0.5f);
+
+		assertEquals(frame.getRGB(1, 1), frame.getRGB(1, 10));
 	}
 }

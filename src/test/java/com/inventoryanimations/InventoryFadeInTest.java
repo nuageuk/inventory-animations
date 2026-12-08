@@ -1683,4 +1683,40 @@ public class InventoryFadeInTest
 		assertEquals(0, opacity.get());
 		verify(scaleIn, never()).show(anyInt(), any(), any(), anyFloat(), anyFloat(), anyLong());
 	}
+
+	/** A sprite whose liquid fills the rows from the given one down. */
+	private BufferedImage bottle(int liquidTop)
+	{
+		final BufferedImage image = new BufferedImage(36, 32, BufferedImage.TYPE_INT_ARGB);
+		for (int y = 0; y < 32; y++)
+		{
+			for (int x = 0; x < 36; x++)
+			{
+				image.setRGB(x, y, y >= liquidTop ? BLUE : 0xFFCCCCCC);
+			}
+		}
+		return image;
+	}
+
+	private BufferedImage transitionBetweenBottles(boolean food)
+	{
+		when(scaleIn.sprite(slot)).thenReturn(bottle(24));
+		when(scaleIn.sprite(eq(OTHER_ITEM), anyInt())).thenReturn(bottle(8));
+		scalingFadeIn.transition(SLOT, new Item(OTHER_ITEM, 1), new Item(ITEM, 1), food, 0);
+		scalingFadeIn.onSlotDrawn(slot, 0);
+		scalingFadeIn.update(DURATION_NANOS / 2);
+		final ArgumentCaptor<BufferedImage> image = ArgumentCaptor.forClass(BufferedImage.class);
+		verify(scaleIn, org.mockito.Mockito.atLeastOnce()).show(eq(SLOT), eq(slot), image.capture(), anyFloat(), anyFloat(), anyLong());
+		return image.getValue();
+	}
+
+	@Test
+	public void aDrunkPotionDrainsWhileFoodIsCrossfaded()
+	{
+		final BufferedImage drained = transitionBetweenBottles(false);
+		assertTrue("the top of the changing liquid has gone further than the bottom", (drained.getRGB(5, 9) & 0xFF) != (drained.getRGB(5, 22) & 0xFF));
+
+		final BufferedImage crossfaded = transitionBetweenBottles(true);
+		assertEquals("all of it is at the same stage", crossfaded.getRGB(5, 9), crossfaded.getRGB(5, 22));
+	}
 }

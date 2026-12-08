@@ -41,8 +41,14 @@ final class SpriteBlend
 	private final int[] to;
 	private final BufferedImage result;
 	private final int[] pixels;
+	/** The rows the pixels that differ are found in, and whether only part of the sprite differs, as a drained liquid does. */
+	private final int firstRow;
+	private final int lastRow;
+	private final boolean drain;
+	private final float[] progress;
 
-	SpriteBlend(BufferedImage from, BufferedImage to)
+	/** Where drainable is set, a sprite that only changes in part is drained rather than crossfaded. */
+	SpriteBlend(BufferedImage from, BufferedImage to, boolean drainable)
 	{
 		this.width = Math.max(from.getWidth(), to.getWidth());
 		this.height = Math.max(from.getHeight(), to.getHeight());
@@ -50,6 +56,26 @@ final class SpriteBlend
 		this.to = centred(to);
 		this.result = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
 		this.pixels = new int[width * height];
+		this.progress = new float[height];
+
+		int visible = 0;
+		int changed = 0;
+		int first = height;
+		int last = -1;
+		for (int i = 0; i < pixels.length; i++)
+		{
+			visible += (this.from[i] | this.to[i]) >>> 24 != 0 ? 1 : 0;
+			if (this.from[i] != this.to[i])
+			{
+				changed++;
+				first = Math.min(first, i / width);
+				last = Math.max(last, i / width);
+			}
+		}
+		this.firstRow = first;
+		this.lastRow = last;
+		// Only a sprite that mostly stays put is a liquid draining, and anything else is crossfaded as a whole
+		this.drain = drainable && changed > 0 && changed <= visible / 2;
 	}
 
 	private int[] centred(BufferedImage image)
@@ -64,22 +90,39 @@ final class SpriteBlend
 		return centred;
 	}
 
-	/** Returns the image a fraction t of the way from the first sprite to the second, which is shared between calls. */
+	/**
+	 * Returns the image a fraction t of the way from the first sprite to the second, which is shared between calls.
+	 * Pixels that are the same in both stay as they are. Of those that differ, a drain changes the top rows first,
+	 * with a soft edge, and otherwise they all change together.
+	 */
 	BufferedImage at(float t)
 	{
+		final float soft = Math.max(3f, (lastRow - firstRow + 1) / 3f);
+		final float front = firstRow + t * (lastRow + 1 - firstRow + soft);
+		for (int y = 0; y < height; y++)
+		{
+			progress[y] = drain ? Math.max(0f, Math.min(1f, (front - y) / soft)) : t;
+		}
+
 		for (int i = 0; i < pixels.length; i++)
 		{
 			final int a = from[i] >>> 24;
 			final int b = to[i] >>> 24;
-			final float alpha = a + (b - a) * t;
-			if (alpha <= 0f)
+			final float p = progress[i / width];
+			final float alpha = a + (b - a) * p;
+			if (from[i] == to[i])
+			{
+				pixels[i] = from[i];
+			}
+			else if (alpha <= 0f)
 			{
 				pixels[i] = 0;
-				continue;
 			}
-
-			pixels[i] = Math.round(alpha) << 24 | channel(from[i], a, to[i], b, t, alpha, 16) << 16
-				| channel(from[i], a, to[i], b, t, alpha, 8) << 8 | channel(from[i], a, to[i], b, t, alpha, 0);
+			else
+			{
+				pixels[i] = Math.round(alpha) << 24 | channel(from[i], a, to[i], b, p, alpha, 16) << 16
+					| channel(from[i], a, to[i], b, p, alpha, 8) << 8 | channel(from[i], a, to[i], b, p, alpha, 0);
+			}
 		}
 		result.setRGB(0, 0, width, height, pixels, 0, width);
 		return result;

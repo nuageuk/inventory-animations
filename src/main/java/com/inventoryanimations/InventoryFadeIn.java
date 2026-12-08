@@ -81,6 +81,8 @@ class InventoryFadeIn
 		/** The item this one replaces, for a transition that interpolates between the two sprites, or UNSET. */
 		private int previousId = UNSET;
 		private int previousQuantity;
+		/** Whether a potion's liquid may drain, which is fixed when the transition is registered. */
+		private boolean drain;
 		private SpriteBlend blend;
 		/** How a transition accelerates, which is fixed when it is registered. */
 		private Easing easing;
@@ -182,6 +184,7 @@ class InventoryFadeIn
 		cancel(slot);
 		final Fade fade = new Fade(slot, after.getId(), ANY_QUANTITY, now, TimeUnit.MILLISECONDS.toNanos(food ? config.eatingDuration() : config.drinkingDuration()), 0, 0, 1f, false);
 		fade.easing = food ? config.eatingEasing() : config.drinkingEasing();
+		fade.drain = !food;
 		fade.previousId = before.getId();
 		fade.previousQuantity = before.getQuantity();
 		fades.put(slot, fade);
@@ -257,7 +260,7 @@ class InventoryFadeIn
 				return false;
 			}
 
-			fade.blend = new SpriteBlend(previous, fade.sprite);
+			fade.blend = new SpriteBlend(previous, fade.sprite, fade.drain);
 			fade.duration = fade.fadeDuration;
 			return true;
 		}
