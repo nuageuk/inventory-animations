@@ -351,8 +351,27 @@ public class AnimationLifecycleTest
 		fadeIn().update(drawn);
 		assertEquals(255, weapon.opacity.get());
 
+		fadeIn().update(drawn + MS);
+		fadeIn().update(drawn + 2 * MS);
+		assertEquals("a few frames are not yet taken as a stall", 255, weapon.opacity.get());
+
 		fadeIn().update(drawn + InventoryScaleInOverlay.STALL_NANOS + MS);
 
+		assertEquals(0, weapon.opacity.get());
+	}
+
+	@Test
+	public void aLowFrameRateDoesNotCutAnAnimationShortAsAStall() throws Exception
+	{
+		wornChanges(SWORD);
+
+		// 15 FPS: the overlay is drawn every frame, but the frames are further apart than the stall interval
+		frame(20);
+		assertNotEquals(0, pixel(frame(86), WEAPON_BOUNDS));
+		assertEquals("the native icon is still held while the overlay draws", 255, weapon.opacity.get());
+
+		frame(152);
+		assertEquals(0, pixel(frame(500), WEAPON_BOUNDS));
 		assertEquals(0, weapon.opacity.get());
 	}
 
