@@ -92,6 +92,7 @@ Observed, summarised (the raw log is not kept):
 | Price checker side | 238 | 28 and one extra child | shown, no item | 1 frame |
 | Equipment Stats side | 85 | 28 and one extra child | shown, no item | 1 frame |
 | Deposit box | 192 | 28, own bounds | shown, empty slot item | not measured |
+| Bank worn view side (`Bankside.WORNOPS`, 15/4) | 15 | 28, same layout as 15/3 | shown, empty slot item | not measured |
 | Grand Exchange offers side | 467 | 28 | hidden, empty slot item | not measured |
 
 The two unmeasured rows were not measured because the diagnostic compared empty slots as "no item" and so never saw them match.
@@ -106,7 +107,7 @@ The Item Stats plugin hides the Grand Exchange offers side inventory while it sh
 Still to check in the live client:
 
 - [ ] Item sets and the party chest (group and component, slots, empties).
-- [ ] The Equipment Stats screen's worn icons, which the diagnostic did not look at.
+- [x] The Equipment Stats screen's worn icons: appearance, removal and replacement animations accepted in the live client.
 - [ ] A drag of an item followed by equipping or dropping it within one tick (see below).
 
 ## Manual checks: panels that show the inventory and the ghost position
@@ -119,3 +120,20 @@ Still to check in the live client:
 - [ ] Drag an item to another slot and equip it straight away, then repeat with a drop and with a deposit: the leaving ghost is drawn where the item was dragged to, never at the slot it came from, and no second copy shows. Note whether the ghost is ever missing, which is intended when two slots could have held the item.
 - [ ] Drag two different items past each other and equip one at once: no ghost appears in the wrong slot.
 - [ ] Graceful legs (or any piece that replaces a worn one): drag it to another slot and equip it at once. The worn piece fades in where you dragged to, with no ghost at the old slot or over the new one. Repeat equipping into an empty worn slot: the ghost leaves from the slot the item was dragged to.
+
+## Worn equipment beside the deposit box and in the bank's worn view
+
+Found with a second diagnostic build (the `[IA-DIAG2]` log, branch `diag/equipment-panels`, not merged):
+
+- The deposit box shows worn items in `BankDepositbox.SLOT0`-`SLOT13` (192/10-20), one layer per slot as in the other equipment interfaces: three children, the item icon is child 1, hidden when the slot is empty. Its inventory is `BankDepositbox.INVENTORY` (192/24). Only the inventory was mapped before, so worn items leaving the panel were never animated.
+- The bank's worn equipment view hides `Bankside.ITEMS` (15/3, self-hidden) and shows the inventory in `Bankside.WORNOPS` (15/4): 28 children, empty slots shown with the empty slot item. Its Wear and Deposit clicks report 15/4 in `param1`. Switching views loads and closes no interface. The worn items there are the existing `Bankmain.WORNSLOT*` layers (12/68-78).
+- With `Bankside.ITEMS` hidden, the bank was not taken to be open, so Animate while banking was ignored in that view.
+
+Manual checks (live client; each ends with every slot native):
+
+- [ ] Deposit box: right-click Bank on one worn item; Deposit worn items; right-click Remove a worn item. Each leaves its worn slot with a fade, and a removed item arrives in the inventory beside it. Nothing is drawn over an unrelated slot.
+- [ ] Bank worn view: Remove a worn item (it leaves the worn slot and arrives in the adjacent inventory), right-click Deposit an item from that inventory, and Wear one (it leaves the inventory and fades in on the worn slot).
+- [ ] Both of the above with Animate while banking off: nothing animates in either interface, and the inventory tab animates as normal afterwards.
+- [ ] Switch between the bank's inventory and worn views in the middle of an animation: every slot ends native.
+- [ ] Death's coffer and trading exclusion (still to be accepted): a trade shows no animation in the inventory, and the death's coffer inventory animates.
+- [ ] Item sets and the party chest remain unsupported until their widgets are captured.
