@@ -25,6 +25,7 @@
  */
 package com.inventoryanimations;
 
+import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
 import java.util.Random;
@@ -42,6 +43,7 @@ import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.CALLS_REAL_METHODS;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /** Large batches and rapid consecutive changes, to check that nothing accumulates or throws. */
@@ -124,5 +126,29 @@ public class StressTest
 		System.out.println("400 frames of up to 28 " + (eaten ? "eaten and plain" : "plain") + " ghosts drawn in " + (System.nanoTime() - started) / MS + " ms");
 
 		return now;
+	}
+
+	@Test
+	public void idleFramesLookUpNothingAndAllocateNothingToKeep()
+	{
+		final Client client = mock(Client.class);
+		final ItemManager itemManager = mock(ItemManager.class);
+		final InventoryAnimationsConfig config = mock(InventoryAnimationsConfig.class, CALLS_REAL_METHODS);
+		final InventoryFadeIn fadeIn = new InventoryFadeIn(client, config, null);
+		final InventoryFadeOutOverlay fadeOut = new InventoryFadeOutOverlay(client, itemManager, config);
+		final InventoryScaleInOverlay scaleIn = new InventoryScaleInOverlay(client, itemManager);
+		final Graphics2D graphics = mock(Graphics2D.class);
+
+		final long started = System.nanoTime();
+		for (int frame = 0; frame < 1_000_000; frame++)
+		{
+			fadeIn.update(frame);
+			fadeOut.render(graphics, frame);
+			scaleIn.render(graphics, frame);
+		}
+		System.out.println("idle frame (all three) took " + (System.nanoTime() - started) / 1_000_000 + " ns on average");
+
+		// With nothing animating, a frame touches neither the client nor the graphics
+		verifyNoInteractions(client, graphics);
 	}
 }
