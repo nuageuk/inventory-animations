@@ -65,3 +65,4 @@ mutate "an expired eat click still claims its slot" $M/InventoryAnimationsPlugin
 				pending.put" "if (true)
 			{
 				pending.put"
+mutate "two replaced slots that swap their items are treated as replacements" $M/InventoryTracker.java 	"if (!replacedInPlace.contains(other) || other == slot)" "if (!replacedInPlace.contains(other))"

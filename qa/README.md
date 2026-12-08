@@ -39,3 +39,41 @@ Use a quiet area, with Eating and Drinking both on and the defaults for everythi
 - [ ] Eat a pie in consecutive ticks across slots (pie, then its half, then a second pie): each change animates once and ends native.
 - [ ] With heavy lag (or a brief disconnect), eat a pie: if the inventory only updates three or more ticks later it is not animated, which is intended. Note how often this happens, since it is the one remaining way a pie can change without animating.
 - [ ] Open the bank, or switch the plugin off, in the middle of two simultaneous animations: both slots return to normal.
+
+## Review notes: what the tests cannot settle
+
+Verified from the RuneLite API sources, or by tests in this repository:
+
+- Eat and drink clicks are only taken as consumption when the clicked slot then changes, within two ticks, from the clicked item to a different one. The label alone is never enough.
+- `InventoryTrackerModelTest` checks the tracker against every pair of 4-slot inventories (identical items, stacks, other items), and every rearrangement with every set of waiting clicks.
+- Any combination of the nine settings tried keeps eating, drinking and the generic fades independent, and ends every slot native.
+- A worn item changed while its tab is hidden is not replayed when the tab is shown, and hiding the tab mid-animation restores the icon.
+
+Cannot be established from container snapshots, so the tracker stays conservative:
+
+- A stack that moves while its size changes is reported as one slot emptying and another appearing (a ghost and a fade-in).
+- Two slots changing at once where one's new item looks like the other's old item cannot be told from a move unless an eat or drink click is waiting for the first slot. With one, the click decides.
+- A crafted item that equals an item another slot loses in the same update is taken to be that item moving.
+- Two refused clicks followed by a swap of those two items is reported as a swap, not as eating.
+
+Interfaces that show the player's inventory beside another panel use the same inventory script (6011) as the bank's. Only the bank's and the Equipment Stats inventory are handled.
+The RuneLite API names, among others, these side inventories: `Shopside.ITEMS`, `BankDepositbox.INVENTORY`, `GeOffersSide.ITEMS`, `GePricecheckerSide.ITEMS`, `DeathCofferSide.ITEMS`,
+`PartydropSide.ITEMS`, `ItemsetsSide.ITEMS` and `Tradeside.SIDE_LAYER`. Which of them draw the real inventory with that script is not in the API sources and has not been checked in the client,
+so none is supported. The looting bag (`Bankside.LOOTINGBAG_ITEMS`, `WildernessLootingbag.ITEMS`), shop stock (`Shopmain.ITEMS`) and trade offers (`Trademain.CONTAINER`) are not the player's inventory and must never be animated.
+While one of these interfaces replaces the inventory tab, pending animations are dropped rather than drawn.
+
+## Manual checks: interfaces, compatibility and lifecycle
+
+- [ ] Open a shop, the deposit box, a trade, the Grand Exchange and a price checker while an animation runs, then close them: the inventory icons are native, and nothing replays.
+- [ ] In each of those interfaces, note whether items picked up, deposited or sold animate in the side inventory. Record the widget ids from the widget inspector for any that do, so support can be considered.
+- [ ] Use a shop, a looting bag and a trade offer: none of their contents animate.
+- [ ] Swap two items in the inventory (drag) while an Eat click is waiting on one of them: both icons are native with no blend.
+- [ ] With Menu Entry Swapper making Eat or Drink the left-click, and with shift-click set to Drop: eating and drinking still animate, and a shift-click drop of food does not blend.
+- [ ] With Instant Inventory, Inventory ReTexture, Inventory Tags and Item Charges on: icons and tags still show correctly during and after an animation, and a charged item changing charge crossfades.
+- [ ] With Consumable Cooldowns on: eating twice in a tick animates only what the server accepts.
+- [ ] Drag a slot while another animates, then release: both end native.
+- [ ] Switch between fixed, resizable classic and resizable modern layouts mid-animation: icons are native and no ghost is left behind.
+- [ ] Die and respawn, hop worlds, log out and in, and switch RuneLite profiles: no animation replays and nothing stays hidden. Note whether the death's inventory loss shows ghosts.
+- [ ] Switch the plugin off and on repeatedly during animations: every icon ends native.
+- [ ] Craft, fletch, make potions, clean herbs, open caskets and uncharge items: each change looks sensible (a replaced item fades in, a used one fades out) and none blends as if eaten.
+- [ ] Switch several worn items at once with a gear switch, including a two-handed weapon, ammunition and a charged amulet: each slot animates, and none stays hidden.
