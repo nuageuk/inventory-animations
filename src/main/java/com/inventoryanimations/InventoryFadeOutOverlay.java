@@ -47,9 +47,6 @@ import net.runelite.client.ui.overlay.Overlay;
  */
 class InventoryFadeOutOverlay
 {
-	/** How long to wait for a slot to be redrawn as empty before giving up on its pending ghost. */
-	static final long PENDING_TIMEOUT_NANOS = 1_000_000_000L;
-
 	private static class Ghost
 	{
 		private final Item item;
@@ -172,7 +169,7 @@ class InventoryFadeOutOverlay
 	{
 		if (ghost.start == 0)
 		{
-			return now - ghost.registered <= PENDING_TIMEOUT_NANOS;
+			return now - ghost.registered <= InventorySlots.REDRAW_TIMEOUT_NANOS;
 		}
 
 		// A slot that is no longer empty has received something new

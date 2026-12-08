@@ -43,7 +43,6 @@ import net.runelite.client.util.AsyncBufferedImage;
 import org.junit.Before;
 import org.mockito.ArgumentCaptor;
 import org.junit.Test;
-import static com.inventoryanimations.InventoryFadeOutOverlay.PENDING_TIMEOUT_NANOS;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -518,10 +517,10 @@ public class InventoryFadeOutOverlayTest
 	{
 		when(slot.isHidden()).thenReturn(false);
 		overlay.add(SLOT, SHARK, T0);
-		overlay.render(graphics, T0 + PENDING_TIMEOUT_NANOS + MS);
+		overlay.render(graphics, T0 + InventorySlots.REDRAW_TIMEOUT_NANOS + MS);
 
 		when(slot.isHidden()).thenReturn(true);
-		overlay.render(graphics, T0 + PENDING_TIMEOUT_NANOS + 2 * MS);
+		overlay.render(graphics, T0 + InventorySlots.REDRAW_TIMEOUT_NANOS + 2 * MS);
 
 		verifyDrawn(0);
 	}

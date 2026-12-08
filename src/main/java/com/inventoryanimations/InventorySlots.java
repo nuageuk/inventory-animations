@@ -33,6 +33,9 @@ import net.runelite.api.widgets.Widget;
 final class InventorySlots
 {
 	/** The item the client shows in an empty slot. */
+	/** How long an animation waits for the client to redraw its slot before giving up on it. */
+	static final long REDRAW_TIMEOUT_NANOS = 1_000_000_000L;
+
 	private static final int EMPTY_SLOT_ITEM = 6512;
 
 	private InventorySlots()

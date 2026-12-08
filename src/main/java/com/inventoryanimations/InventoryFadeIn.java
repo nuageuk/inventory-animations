@@ -49,8 +49,6 @@ import net.runelite.api.widgets.Widget;
  */
 class InventoryFadeIn
 {
-	/** How long to wait for the redraw of a slot before giving up on its pending fade. */
-	static final long PENDING_TIMEOUT_NANOS = 1_000_000_000L;
 	private static final int UNSET = -1;
 	private static final int HIDDEN = 255;
 	private static final int ANY_QUANTITY = -1;
@@ -336,7 +334,7 @@ class InventoryFadeIn
 			}
 
 			final Widget slot = items == null ? null : items.getChild(entry.getKey());
-			if (!visible || now - fade.registered > PENDING_TIMEOUT_NANOS)
+			if (!visible || now - fade.registered > InventorySlots.REDRAW_TIMEOUT_NANOS)
 			{
 				it.remove();
 			}

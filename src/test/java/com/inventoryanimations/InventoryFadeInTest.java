@@ -35,7 +35,6 @@ import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.widgets.Widget;
 import org.junit.Before;
 import org.junit.Test;
-import static com.inventoryanimations.InventoryFadeIn.PENDING_TIMEOUT_NANOS;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -1253,9 +1252,9 @@ public class InventoryFadeInTest
 	public void pendingFadeExpiresIfTheSlotIsNeverRedrawn()
 	{
 		fadeIn.expect(SLOT, ITEM, 0);
-		fadeIn.update(PENDING_TIMEOUT_NANOS + MS);
+		fadeIn.update(InventorySlots.REDRAW_TIMEOUT_NANOS + MS);
 
-		fadeIn.onSlotDrawn(slot, PENDING_TIMEOUT_NANOS + 2 * MS);
+		fadeIn.onSlotDrawn(slot, InventorySlots.REDRAW_TIMEOUT_NANOS + 2 * MS);
 
 		verify(slot, never()).setOpacity(anyInt());
 	}
