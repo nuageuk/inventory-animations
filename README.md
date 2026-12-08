@@ -11,6 +11,8 @@ A RuneLite plugin that adds smooth animations to your inventory and equipment. I
 - **Eating** shows the food with bites taken out of it as it fades. Food that leaves something behind, such as a pie, fades into what remains.
 - **Drinking** fades a potion into its next dose, or into the empty container.
 
+Equipment, eating and drinking animations are new and have so far only been tested with automated tests, not in the game.
+
 All timings, easing, intensities and each effect's on/off switch are in the plugin settings. Defaults are 150 ms with cubic ease-in-out.
 
 ## Where it works
@@ -47,7 +49,7 @@ Native item sprites are never replaced or moved. Fades adjust a slot's opacity, 
 
 ## Compatibility
 
-Compatibility with other plugins has not been tested in the game. Plugins that draw over or restyle inventory slots may layer differently with the effects while they run. The effects are drawn by RuneLite's normal overlay system and should work with the GPU and 117 HD plugins, but this is untested.
+Compatibility with other plugins has not been tested in the game. Inventory ReTexture also sets slot opacity; the effects stand down for a slot it has hidden, so retextured items are not animated. Plugins that draw over or restyle inventory slots may layer differently with the effects while they run. The effects are drawn by RuneLite's normal overlay system and should work with the GPU and 117 HD plugins, but this is untested.
 
 ## Known limitations
 
