@@ -57,7 +57,7 @@ CAPTURE (bank equipment): assets/demos/equipment-bank.gif - Deposit worn items w
 
 ### Replacements
 
-A worn item that is replaced by another, or that changes, such as an amulet losing a charge, blends into its new version rather than appearing to be equipped again. Animations are drawn in the Worn Equipment tab, the bank's worn equipment and the Equipment Stats screen.
+A worn item that is replaced by another, or that changes, such as an amulet losing a charge, blends into its new version rather than appearing to be equipped again. Animations are drawn in the Worn Equipment tab and the bank's worn equipment.
 
 <!--
 CAPTURE (equipment replacement): assets/demos/equipment-replacement.gif - swapping one weapon for another and an amulet of glory changing charge, in the Worn Equipment tab.
@@ -138,7 +138,7 @@ Plugins that hide or replace the item sprites in your inventory, such as Invento
 
 - The first bank withdrawal after opening the bank occasionally appears without its animation. The item is unaffected.
 - Only items with the **Eat** or **Drink** menu option get the eating and drinking effects.
-- Worn items in the Equipment Stats screen may not animate, as that interface is laid out differently from the Worn Equipment tab.
+- Only the inventory tab, the inventory beside the bank, the Worn Equipment tab and the bank's worn equipment are animated. Other screens that show your inventory, such as shops, the deposit box, the Grand Exchange and the Equipment Stats screen, are not supported yet.
 
 ## Installation
 
