@@ -59,7 +59,7 @@ CAPTURE (bank equipment): assets/demos/equipment-bank.gif - Deposit worn items w
 
 ### Replacements
 
-A worn item that is replaced by another, or that changes, such as an amulet losing a charge, blends into its new version rather than appearing to be equipped again. Animations are drawn in the Worn Equipment tab and the bank's worn equipment.
+A worn item that is replaced by another, or that changes, such as an amulet losing a charge, blends into its new version rather than appearing to be equipped again. Animations are drawn wherever the game shows your worn items: the Worn Equipment tab, the Equipment Stats screen, the bank's worn equipment view and the deposit box.
 
 <!--
 CAPTURE (equipment replacement): assets/demos/equipment-replacement.gif - swapping one weapon for another and an amulet of glory changing charge, in the Worn Equipment tab.
@@ -109,18 +109,18 @@ CAPTURE (settings): assets/screenshots/settings.png - the plugin's settings pane
 | Animate while banking | On | Also animates the inventory and equipment while the bank or a deposit box is open |
 | Easing | Ease in-out cubic | The easing curve shared by the fade, scale and pulse effects |
 
-Each effect has its own section with an on/off switch, a duration (50 to 600 ms, 150 ms by default) and an intensity:
+Each effect has its own section with an on/off switch, a duration (50 to 600 ms, 100 ms by default) and an intensity:
 
-| Section | Intensity |
-| --- | --- |
-| Fade in | Starting visibility |
-| Fade out | Starting visibility |
-| Scale in | Starting size |
-| Scale out | Ending size |
-| Stack increase pulse | Peak size |
-| Stack decrease pulse | Lowest size |
+| Section | Intensity | Default |
+| --- | --- | --- |
+| Fade in | Starting visibility | 0% |
+| Fade out | Starting visibility | 100% |
+| Scale in | Starting size | 65% |
+| Scale out | Ending size | 65% |
+| Stack increase pulse | Peak size | 115% |
+| Stack decrease pulse | Lowest size | 85% |
 
-**Equipment**, **Eating** and **Drinking** have their own sections, each with an on/off switch, a duration (50 to 600 ms, 150 ms by default) and an easing curve (Ease in-out cubic by default):
+**Equipment**, **Eating** and **Drinking** have their own sections, each with an on/off switch, a duration (50 to 600 ms) and an easing curve (Ease in-out cubic by default). Equipment and Eating last 100 ms by default, and Drinking 400 ms:
 
 | Section | Controls |
 | --- | --- |
