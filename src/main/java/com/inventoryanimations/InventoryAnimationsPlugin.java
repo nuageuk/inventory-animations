@@ -26,6 +26,8 @@
 package com.inventoryanimations;
 
 import com.google.inject.Provides;
+import java.util.HashMap;
+import java.util.Map;
 import javax.inject.Inject;
 import net.runelite.api.Client;
 import net.runelite.api.GameState;
@@ -35,6 +37,7 @@ import net.runelite.api.ScriptID;
 import net.runelite.api.events.BeforeRender;
 import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.ItemContainerChanged;
+import net.runelite.api.events.MenuOptionClicked;
 import net.runelite.api.events.ScriptPostFired;
 import net.runelite.api.events.WidgetClosed;
 import net.runelite.api.events.WidgetLoaded;
@@ -72,7 +75,26 @@ public class InventoryAnimationsPlugin extends Plugin
 	@Inject
 	private InventoryScaleInOverlay scaleIn;
 
+	/** How many game ticks an eat or drink click may take to show in the inventory. */
+	private static final int CONSUMPTION_TICKS = 3;
+
+	private static class Consumption
+	{
+		private final int itemId;
+		private final int tick;
+		private final boolean food;
+
+		private Consumption(int itemId, int tick, boolean food)
+		{
+			this.itemId = itemId;
+			this.tick = tick;
+			this.food = food;
+		}
+	}
+
 	private final InventoryTracker tracker = new InventoryTracker();
+	/** Eat and drink clicks by inventory slot, which are only taken as consumption once that slot changes. */
+	private final Map<Integer, Consumption> consumptions = new HashMap<>();
 	private final InventoryTracker equipmentTracker = new InventoryTracker();
 	private InventoryFadeIn fadeIn;
 
@@ -114,6 +136,7 @@ public class InventoryAnimationsPlugin extends Plugin
 		{
 			tracker.reset();
 			equipmentTracker.reset();
+			consumptions.clear();
 			clearAnimations();
 		});
 	}
@@ -127,7 +150,18 @@ public class InventoryAnimationsPlugin extends Plugin
 		{
 			tracker.reset();
 			equipmentTracker.reset();
+			consumptions.clear();
 			clearAnimations();
+		}
+	}
+
+	@Subscribe
+	public void onMenuOptionClicked(MenuOptionClicked event)
+	{
+		// A click is only a request, which the server may refuse, so it is not acted on until the slot changes
+		if (event.getParam1() == InterfaceID.Inventory.ITEMS && ("Eat".equals(event.getMenuOption()) || "Drink".equals(event.getMenuOption())))
+		{
+			consumptions.put(event.getParam0(), new Consumption(event.getItemId(), client.getTickCount(), "Eat".equals(event.getMenuOption())));
 		}
 	}
 
@@ -184,7 +218,26 @@ public class InventoryAnimationsPlugin extends Plugin
 				fadeIn.cancel(base + slot);
 			}
 		}
-		changes.removed.forEach((slot, item) -> fadeOut.add(base + slot, item, now));
+		for (int slot : changes.changed)
+		{
+			final Consumption consumption = equipment ? null : consumptions.remove(slot);
+			final Item before = changes.before.get(slot);
+			final boolean consumed = consumption != null && before != null && before.getId() == consumption.itemId
+				&& client.getTickCount() - consumption.tick <= CONSUMPTION_TICKS
+				&& (consumption.food ? config.animateFood() : config.animatePotions());
+			if (consumed && changes.removed.containsKey(slot) && consumption.food)
+			{
+				fadeOut.addEaten(slot, before, now);
+			}
+			else if (consumed && changes.appeared.contains(slot))
+			{
+				fadeOut.addConsumed(slot, before, items[slot].getId(), now);
+			}
+			else if (changes.removed.containsKey(slot))
+			{
+				fadeOut.add(base + slot, changes.removed.get(slot), now);
+			}
+		}
 		for (int slot : changes.appeared)
 		{
 			fadeIn.expect(base + slot, items[slot].getId(), now);

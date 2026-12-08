@@ -59,6 +59,28 @@ public interface InventoryAnimationsConfig extends Config
 		return true;
 	}
 
+	@ConfigItem(
+		keyName = "animateFood",
+		name = "Animate eating",
+		description = "Show food being eaten with bites taken out of it, and partly eaten food changing into what remains. Uses the fade out settings",
+		position = 1
+	)
+	default boolean animateFood()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "animatePotions",
+		name = "Animate drinking",
+		description = "Show a drunk potion fading into the next dose or the empty container. Uses the fade out settings",
+		position = 1
+	)
+	default boolean animatePotions()
+	{
+		return true;
+	}
+
 	@ConfigSection(
 		name = "Fade in",
 		description = "Items appearing in the inventory",
