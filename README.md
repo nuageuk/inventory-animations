@@ -134,7 +134,9 @@ Food that is eaten whole uses the **Fade out** and **Scale out** sections like a
 
 The effects are drawn by RuneLite's normal overlay system. The plugin never changes an item, only how it is drawn, and it returns to the game's own item display if an effect cannot be drawn or the item is being dragged.
 
-Plugins that hide or replace the item sprites in your inventory, such as Inventory ReTexture, may stop those items animating.
+- Effects are drawn above the interface, so while an item animates it covers what other plugins draw on it. Consumable Cooldowns' tint, for example, reappears when the animation ends.
+- Plugins that hide or replace item sprites, such as Inventory ReTexture, are not supported: the items they change may not animate, or may animate as the original item.
+- Plugins that animate or change the inventory themselves, such as Bank Ballet and Instant Inventory, work alongside these effects but the two may look odd together. Turn off whichever you prefer.
 
 ## Known limitations
 
