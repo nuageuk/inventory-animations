@@ -330,11 +330,16 @@ abstract class PluginHarness
 
 	void click(String option, MenuAction action, int slot, int itemId)
 	{
+		click(option, action, InterfaceID.Inventory.ITEMS, slot, itemId);
+	}
+
+	void click(String option, MenuAction action, int widgetId, int slot, int itemId)
+	{
 		final MenuEntry entry = mock(MenuEntry.class);
 		when(entry.getOption()).thenReturn(option);
 		when(entry.getType()).thenReturn(action);
 		when(entry.getParam0()).thenReturn(slot);
-		when(entry.getParam1()).thenReturn(InterfaceID.Inventory.ITEMS);
+		when(entry.getParam1()).thenReturn(widgetId);
 		when(entry.getItemId()).thenReturn(itemId);
 		plugin.onMenuOptionClicked(new MenuOptionClicked(entry));
 	}

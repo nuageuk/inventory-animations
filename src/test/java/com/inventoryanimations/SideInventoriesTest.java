@@ -67,6 +67,7 @@ public class SideInventoriesTest extends PluginHarness
 
 	private static final Panel[] PANELS = {
 		new Panel("bank", InterfaceID.Bankside.ITEMS, Empty.SHOWN_ITEM, 0, false),
+		new Panel("bank worn equipment view", InterfaceID.Bankside.WORNOPS, Empty.SHOWN_ITEM, 0, false),
 		new Panel("equipment stats", InterfaceID.EquipmentSide.ITEMS, Empty.NOTHING, 0, false),
 		new Panel("shop", InterfaceID.Shopside.ITEMS, Empty.NOTHING, 0, false),
 		new Panel("deposit box", InterfaceID.BankDepositbox.INVENTORY, Empty.SHOWN_ITEM, 25, false),
@@ -181,7 +182,8 @@ public class SideInventoriesTest extends PluginHarness
 			update(SWORD, SHARK);
 			frame(10);
 
-			final boolean banking = panel.id == InterfaceID.Bankside.ITEMS || panel.id == InterfaceID.BankDepositbox.INVENTORY;
+			final boolean banking = panel.id == InterfaceID.Bankside.ITEMS || panel.id == InterfaceID.Bankside.WORNOPS
+				|| panel.id == InterfaceID.BankDepositbox.INVENTORY;
 			assertEquals(panel.name, banking ? 0 : 255, slots[1].opacity.get());
 			if (banking)
 			{
@@ -245,7 +247,7 @@ public class SideInventoriesTest extends PluginHarness
 		final Widget trade = mock(Widget.class);
 		when(trade.isHidden()).thenReturn(false);
 		when(client.getWidget(InterfaceID.Trademain.CONTAINER)).thenReturn(trade);
-		opened(PANELS[2]);
+		opened(PANELS[3]);
 		have(SWORD);
 		update(SWORD, SHARK);
 		update();
