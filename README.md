@@ -69,11 +69,11 @@ CAPTURE (food): assets/demos/eating-partial.gif - eating a pie through both halv
 
 ### Drinking
 
-A drunk potion blends smoothly into its next dose, and the last dose into the empty container. Both sprites stay at their normal size and position while one turns into the other.
+A drunk potion drains smoothly into its next dose, with the liquid lowering from the top down, and the last dose changes into the empty container. The sprites stay at their normal size and position throughout. If a potion changes too much for a drain to make sense, or you prefer it, the **Crossfade** style blends the two sprites instead.
 
 <!--
 CAPTURE (potion): assets/demos/drinking-potion-doses.gif - a four-dose potion drunk down to the vial.
-![A potion blending from one dose to the next](assets/demos/drinking-potion-doses.gif)
+![A potion draining from one dose to the next](assets/demos/drinking-potion-doses.gif)
 -->
 
 ### How eating and drinking are detected
@@ -109,7 +109,7 @@ Each effect has its own section with an on/off switch, a duration (50 to 600 ms,
 | Section | Controls |
 | --- | --- |
 | Eating | Transitions between the stages of partly eaten food, such as a pie |
-| Drinking | Transitions between potion doses, including the last dose into its empty container |
+| Drinking | Transitions between potion doses, including the last dose into its empty container. The style can be **Drain** (the default) or **Crossfade** |
 
 Food that is eaten whole uses the **Fade out** and **Scale out** sections like any other item that leaves.
 

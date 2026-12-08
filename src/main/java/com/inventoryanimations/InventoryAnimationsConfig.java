@@ -417,6 +417,18 @@ public interface InventoryAnimationsConfig extends Config
 		return true;
 	}
 
+	@ConfigItem(
+		keyName = "drinkingStyle",
+		name = "Style",
+		description = "Drain lowers the liquid from the top down where only part of the potion changes, and crossfades otherwise. Crossfade always blends the whole sprite",
+		section = DRINKING_SECTION,
+		position = 1
+	)
+	default DrinkingStyle drinkingStyle()
+	{
+		return DrinkingStyle.DRAIN;
+	}
+
 	@Range(min = 50, max = 600)
 	@Units(Units.MILLISECONDS)
 	@ConfigItem(
@@ -424,7 +436,7 @@ public interface InventoryAnimationsConfig extends Config
 		name = "Duration",
 		description = "How long the transition lasts",
 		section = DRINKING_SECTION,
-		position = 1
+		position = 2
 	)
 	default int drinkingDuration()
 	{
@@ -436,7 +448,7 @@ public interface InventoryAnimationsConfig extends Config
 		name = "Easing",
 		description = "How the transition accelerates over its duration",
 		section = DRINKING_SECTION,
-		position = 2
+		position = 3
 	)
 	default Easing drinkingEasing()
 	{

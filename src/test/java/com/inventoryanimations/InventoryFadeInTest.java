@@ -1719,4 +1719,30 @@ public class InventoryFadeInTest
 		final BufferedImage crossfaded = transitionBetweenBottles(true);
 		assertEquals("all of it is at the same stage", crossfaded.getRGB(5, 9), crossfaded.getRGB(5, 22));
 	}
+
+	@Test
+	public void theCrossfadeStyleCrossfadesAPotionToo()
+	{
+		doReturn(DrinkingStyle.CROSSFADE).when(config).drinkingStyle();
+
+		final BufferedImage frame = transitionBetweenBottles(false);
+
+		assertEquals(frame.getRGB(5, 9), frame.getRGB(5, 22));
+	}
+
+	@Test
+	public void changingTheStyleDuringATransitionDoesNotDisturbIt()
+	{
+		when(scaleIn.sprite(slot)).thenReturn(bottle(24));
+		when(scaleIn.sprite(eq(OTHER_ITEM), anyInt())).thenReturn(bottle(8));
+		scalingFadeIn.transition(SLOT, new Item(OTHER_ITEM, 1), new Item(ITEM, 1), false, 0);
+		scalingFadeIn.onSlotDrawn(slot, 0);
+
+		doReturn(DrinkingStyle.CROSSFADE).when(config).drinkingStyle();
+		scalingFadeIn.update(DURATION_NANOS / 2);
+
+		final ArgumentCaptor<BufferedImage> image = ArgumentCaptor.forClass(BufferedImage.class);
+		verify(scaleIn, org.mockito.Mockito.atLeastOnce()).show(eq(SLOT), eq(slot), image.capture(), anyFloat(), anyFloat(), anyLong());
+		assertTrue("still draining", (image.getValue().getRGB(5, 9) & 0xFF) != (image.getValue().getRGB(5, 22) & 0xFF));
+	}
 }

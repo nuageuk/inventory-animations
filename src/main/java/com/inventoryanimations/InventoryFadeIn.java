@@ -184,7 +184,7 @@ class InventoryFadeIn
 		cancel(slot);
 		final Fade fade = new Fade(slot, after.getId(), ANY_QUANTITY, now, TimeUnit.MILLISECONDS.toNanos(food ? config.eatingDuration() : config.drinkingDuration()), 0, 0, 1f, false);
 		fade.easing = food ? config.eatingEasing() : config.drinkingEasing();
-		fade.drain = !food;
+		fade.drain = !food && config.drinkingStyle() == DrinkingStyle.DRAIN;
 		fade.previousId = before.getId();
 		fade.previousQuantity = before.getQuantity();
 		fades.put(slot, fade);

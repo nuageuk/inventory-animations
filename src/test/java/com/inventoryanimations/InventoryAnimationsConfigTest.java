@@ -142,6 +142,9 @@ public class InventoryAnimationsConfigTest
 	@Test
 	public void eatingAndDrinkingEachHaveTheirOwnSectionWithDurationAndEasing() throws Exception
 	{
+		assertEquals(DrinkingStyle.DRAIN, config.drinkingStyle());
+		assertEquals("Drain", DrinkingStyle.DRAIN.toString());
+		assertEquals("Crossfade", DrinkingStyle.CROSSFADE.toString());
 		assertEquals(150, config.eatingDuration());
 		assertEquals(150, config.drinkingDuration());
 		assertEquals(Easing.EASE_IN_OUT_CUBIC, config.eatingEasing());
@@ -182,7 +185,7 @@ public class InventoryAnimationsConfigTest
 				keys.add(item.keyName());
 			}
 		}
-		for (String key : new String[]{"animateEquipment", "animateFood", "animatePotions", "animateWhileBanking", "easing", "fadeIn", "fadeOut", "scaleIn", "scaleOut", "pulseUp", "pulseDown"})
+		for (String key : new String[]{"animateEquipment", "animateFood", "animatePotions", "drinkingStyle", "animateWhileBanking", "easing", "fadeIn", "fadeOut", "scaleIn", "scaleOut", "pulseUp", "pulseDown"})
 		{
 			assertTrue(key, keys.contains(key));
 		}
