@@ -258,14 +258,24 @@ abstract class PluginHarness
 	/** One container update, which the client then redraws slot by slot. */
 	void update(int... ids) throws Exception
 	{
-		final int[] before = contents.clone();
+		announce(ids);
+		redraw();
+	}
+
+	/** The container's update alone, which reaches the plugin before the client has redrawn any slot. */
+	void announce(int... ids)
+	{
 		Arrays.fill(contents, EMPTY_ID);
 		System.arraycopy(ids, 0, contents, 0, ids.length);
 		plugin.onItemContainerChanged(new ItemContainerChanged(InventoryID.INV, container()));
+	}
+
+	/** The client redraws every slot that disagrees with the container, including those it had already moved items between. */
+	void redraw()
+	{
 		for (int i = 0; i < slots.length; i++)
 		{
-			// The client redraws every slot that disagrees with the container, including those it had already moved items between
-			if (contents[i] != before[i] || slots[i].item.get() != contents[i])
+			if (slots[i].item.get() != contents[i])
 			{
 				slots[i].item.set(contents[i]);
 				if (announcesRedraws)
