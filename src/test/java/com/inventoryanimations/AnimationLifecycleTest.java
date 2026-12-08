@@ -390,4 +390,38 @@ public class AnimationLifecycleTest
 			assertEquals(0, pixel(canvas, bounds));
 		}
 	}
+
+	@Test
+	public void everyDoseOfAPotionBlendsIntoTheNext() throws Exception
+	{
+		final int[] doses = {3000, 3002, 3004, 3006, 229};
+		inventoryChanges(SWORD, doses[0]);
+		frame(1000);
+		for (int dose = 1; dose < doses.length; dose++)
+		{
+			click("Drink", PIE_SLOT, doses[dose - 1]);
+			inventoryChanges(SWORD, doses[dose]);
+			assertEquals("dose " + dose + " is blended", 255, pie.opacity.get());
+			assertEquals(RED, frame(20).getRGB(PIE_SLOT_BOUNDS.x + 18, PIE_SLOT_BOUNDS.y + 16));
+			frame(1000);
+			assertEquals("dose " + dose + " ends native", 0, pie.opacity.get());
+		}
+	}
+
+	@Test
+	public void dosesDrunkBeforeTheLastBlendHasFinishedStillEndNative() throws Exception
+	{
+		final int[] doses = {3000, 3002, 3004, 3006, 229};
+		inventoryChanges(SWORD, doses[0]);
+		frame(1000);
+		for (int dose = 1; dose < doses.length; dose++)
+		{
+			click("Drink", PIE_SLOT, doses[dose - 1]);
+			inventoryChanges(SWORD, doses[dose]);
+			assertEquals("dose " + dose + " is blended", 255, pie.opacity.get());
+			frame(20);
+		}
+		frame(1000);
+		assertEquals(0, pie.opacity.get());
+	}
 }
