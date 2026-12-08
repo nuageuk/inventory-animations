@@ -231,6 +231,7 @@ public class InventoryAnimationsPluginEventsTest
 	private static final int DOSE_4 = 2436;
 	private static final int DOSE_3 = 145;
 	private static final int VIAL = 229;
+	private static final int DOSE_2 = 147;
 	private static final int ITEM_SLOT = 5;
 
 	private void inventory(Item... slots)
@@ -583,5 +584,54 @@ public class InventoryAnimationsPluginEventsTest
 		inventory(new Item(DOSE_3, 1));
 
 		verify(fadeIn, org.mockito.Mockito.times(1)).transition(eq(ITEM_SLOT), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.argThat(item -> item.getId() == DOSE_3), eq(InventoryFadeIn.Kind.DRINKING), anyLong());
+	}
+
+	private static boolean is(Item item, int id)
+	{
+		return item.getId() == id;
+	}
+
+	private void verifyEating(int slot, int from, int to)
+	{
+		verify(fadeIn).transition(eq(slot), org.mockito.ArgumentMatchers.argThat(item -> is(item, from)), org.mockito.ArgumentMatchers.argThat(item -> is(item, to)), eq(InventoryFadeIn.Kind.EATING), anyLong());
+	}
+
+	@Test
+	public void aPieBecomingAHalfIsStillEatenWhenAnotherHalfLeavesItsSlotInTheSameUpdate()
+	{
+		inventory(new Item(PIE, 1), new Item(HALF_PIE, 1));
+		click("Eat", PIE);
+		click("Eat", ITEM_SLOT + 1, HALF_PIE);
+		// The half in the second slot is finished at the same moment, which looks like the new half having moved
+		inventory(new Item(HALF_PIE, 1), EMPTY);
+
+		verifyEating(ITEM_SLOT, PIE, HALF_PIE);
+		verify(fadeIn, never()).expect(anyInt(), eq(HALF_PIE), anyLong());
+		verify(fadeOut).add(eq(ITEM_SLOT + 1), org.mockito.ArgumentMatchers.argThat(item -> is(item, HALF_PIE)), anyLong());
+	}
+
+	@Test
+	public void aPieBecomingAHalfIsStillEatenWhenAnotherHalfIsDroppedInTheSameUpdate()
+	{
+		inventory(new Item(PIE, 1), new Item(HALF_PIE, 1));
+		click("Eat", PIE);
+		click("Drop", MenuAction.CC_OP_LOW_PRIORITY, InterfaceID.Inventory.ITEMS, ITEM_SLOT + 1, HALF_PIE);
+		inventory(new Item(HALF_PIE, 1), EMPTY);
+
+		verifyEating(ITEM_SLOT, PIE, HALF_PIE);
+		verify(fadeOut).add(eq(ITEM_SLOT + 1), org.mockito.ArgumentMatchers.argThat(item -> is(item, HALF_PIE)), anyLong());
+	}
+
+	@Test
+	public void aPotionDoseIsStillDrunkWhenAnotherPotionOfTheDoseItBecameIsDrunkInTheSameUpdate()
+	{
+		inventory(new Item(DOSE_4, 1), new Item(DOSE_3, 1));
+		click("Drink", DOSE_4);
+		click("Drink", ITEM_SLOT + 1, DOSE_3);
+		inventory(new Item(DOSE_3, 1), new Item(DOSE_2, 1));
+
+		verify(fadeIn).transition(eq(ITEM_SLOT), org.mockito.ArgumentMatchers.argThat(item -> is(item, DOSE_4)), org.mockito.ArgumentMatchers.argThat(item -> is(item, DOSE_3)), eq(InventoryFadeIn.Kind.DRINKING), anyLong());
+		verify(fadeIn).transition(eq(ITEM_SLOT + 1), org.mockito.ArgumentMatchers.argThat(item -> is(item, DOSE_3)), org.mockito.ArgumentMatchers.argThat(item -> is(item, DOSE_2)), eq(InventoryFadeIn.Kind.DRINKING), anyLong());
+		verify(fadeIn, never()).expect(anyInt(), anyInt(), anyLong());
 	}
 }
