@@ -98,6 +98,10 @@ public class InventoryAnimationsPlugin extends Plugin
 	private final InventoryTracker tracker = new InventoryTracker();
 	/** Eat and drink clicks by inventory slot, which are only taken as consumption once that slot changes. */
 	private final Map<Integer, Consumption> consumptions = new HashMap<>();
+	/** The slot, item and tick of the last click on an inventory item, which shows where an item was when it was acted on. */
+	private int clickedSlot = -1;
+	private int clickedItem = -1;
+	private int clickedTick;
 	private final InventoryTracker equipmentTracker = new InventoryTracker();
 	private InventoryFadeIn fadeIn;
 
@@ -168,6 +172,12 @@ public class InventoryAnimationsPlugin extends Plugin
 		// Anything else done to that slot since, or anywhere in the bank or deposit box, means a later change may not be the click's doing
 		final int widget = event.getParam1();
 		final int group = WidgetUtil.componentToInterface(widget);
+		if (widget == InterfaceID.Inventory.ITEMS || InventorySlots.isSideInventory(widget))
+		{
+			clickedSlot = event.getParam0();
+			clickedItem = event.getItemId();
+			clickedTick = client.getTickCount();
+		}
 		if (group == InterfaceID.BANKMAIN || group == InterfaceID.BANKSIDE && widget != InterfaceID.Bankside.ITEMS
 			|| group == InterfaceID.BANK_DEPOSITBOX && widget != InterfaceID.BankDepositbox.INVENTORY)
 		{
@@ -263,7 +273,7 @@ public class InventoryAnimationsPlugin extends Plugin
 			}
 			else if (changes.removed.containsKey(slot))
 			{
-				final int seenAt = equipment ? slot : seenAt(slot, changes.removed.get(slot), items);
+				final int seenAt = equipment ? slot : seenAt(slot, changes.removed.get(slot), items, changes);
 				if (seenAt != slot && seenAt != -1)
 				{
 					fadeOut.cancel(seenAt);
@@ -285,13 +295,23 @@ public class InventoryAnimationsPlugin extends Plugin
 	}
 
 	/**
-	 * The slot an item that the container has removed from the given slot was last seen in, or -1 if that cannot be told.
-	 * The client may already have moved the item on screen, so that the container's move and removal reach the plugin as one removal,
-	 * and a ghost drawn there would leave a copy at a slot the item was not in. The slots are only read as the player last saw them;
-	 * the container is still what decides that the item has gone.
+	 * The slot an item that the container has removed from the given slot was last seen in, or -1 if that cannot be told or the item
+	 * was replaced where it was seen. The client may already have moved the item on screen, so that the container's move and removal
+	 * reach the plugin as one removal, and a ghost drawn at the container's slot would leave a copy where the item was not. Equipping
+	 * over a worn item puts the worn one into the slot the item was moved to, which then holds an item that has arrived, and the item
+	 * is replaced there as in any other swap, so it leaves no ghost.
+	 * Where the item was seen comes from a click on it in a slot the container never held it in, or from the slots as the player last saw them.
+	 * The container is still what decides that the item has gone.
 	 */
-	private int seenAt(int slot, Item removed, Item[] items)
+	private int seenAt(int slot, Item removed, Item[] items, InventoryTracker.Changes changes)
 	{
+		if (clickedItem == removed.getId() && clickedSlot != slot && clickedSlot >= 0 && clickedSlot < items.length
+			&& client.getTickCount() - clickedTick <= CONSUMPTION_TICKS
+			&& (changes.changed.contains(clickedSlot) ? !changes.before.containsKey(clickedSlot) : items[clickedSlot].getId() == -1))
+		{
+			return items[clickedSlot].getId() == -1 ? clickedSlot : -1;
+		}
+
 		final Widget widgets = InventorySlots.active(client);
 		final Widget shown = widgets == null ? null : InventorySlots.widget(client, widgets, slot);
 		if (shown == null || shown.getItemId() == removed.getId())
@@ -302,15 +322,17 @@ public class InventoryAnimationsPlugin extends Plugin
 		int found = -1;
 		for (int other = 0; other < items.length; other++)
 		{
-			final Widget candidate = other == slot || items[other].getId() != -1 ? null : InventorySlots.widget(client, widgets, other);
-			if (candidate != null && candidate.getItemId() == removed.getId() && candidate.getItemQuantity() == removed.getQuantity())
+			final Widget candidate = other == slot ? null : InventorySlots.widget(client, widgets, other);
+			if (candidate == null || candidate.getItemId() != removed.getId() || candidate.getItemQuantity() != removed.getQuantity()
+				|| items[other].getId() == removed.getId())
 			{
-				if (found != -1)
-				{
-					return -1;
-				}
-				found = other;
+				continue;
 			}
+			if (items[other].getId() != -1 || found != -1)
+			{
+				return -1;
+			}
+			found = other;
 		}
 		return found == -1 ? slot : found;
 	}
