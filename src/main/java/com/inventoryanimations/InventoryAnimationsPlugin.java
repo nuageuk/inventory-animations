@@ -242,11 +242,9 @@ public class InventoryAnimationsPlugin extends Plugin
 				&& client.getTickCount() - consumption.tick <= CONSUMPTION_TICKS
 				&& (consumption.food ? config.animateFood() : config.animatePotions());
 
+			// Whatever was running on the slot belongs to what it held before, and is replaced by whatever starts below
 			fadeOut.cancel(key);
-			if (!appeared)
-			{
-				fadeIn.cancel(key);
-			}
+			fadeIn.cancel(key);
 
 			// An item that is replaced by another, as food or a potion consumed in part or a worn item that is swapped or changes charge,
 			// turns into it as one transition instead of leaving and appearing separately

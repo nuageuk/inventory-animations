@@ -146,7 +146,7 @@ public class InventoryAnimationsPluginEventsTest
 		worn(EMPTY, EMPTY);
 
 		verify(fadeOut).add(eq(WEAPON), org.mockito.ArgumentMatchers.argThat(item -> item.getId() == SWORD), anyLong());
-		verify(fadeIn).cancel(WEAPON);
+		verify(fadeIn, org.mockito.Mockito.atLeastOnce()).cancel(WEAPON);
 	}
 
 	@Test

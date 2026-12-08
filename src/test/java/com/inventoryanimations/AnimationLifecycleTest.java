@@ -343,6 +343,24 @@ public class AnimationLifecycleTest
 	}
 
 	@Test
+	public void aReplacementIsCutShortByANewItemEvenWhenFadeInAndScaleInAreOff() throws Exception
+	{
+		doReturn(false).when(config).fadeIn();
+		doReturn(false).when(config).scaleIn();
+		click("Eat", PIE_SLOT, PIE);
+		inventoryChanges(SWORD, OTHER_SWORD);
+		frame(20);
+		assertEquals(255, pie.opacity.get());
+
+		// Something else lands in the slot, as when it is decanted or swapped by the server
+		inventoryChanges(SWORD, SWORD);
+		final BufferedImage canvas = frame(40);
+
+		assertEquals("the slot is native again", 0, pie.opacity.get());
+		assertEquals("the old blend is no longer drawn over the new item", 0, pixel(canvas, PIE_SLOT_BOUNDS));
+	}
+
+	@Test
 	public void anOverlayThatIsNotBeingDrawnShowsTheNativeItemAgain() throws Exception
 	{
 		wornChanges(SWORD);

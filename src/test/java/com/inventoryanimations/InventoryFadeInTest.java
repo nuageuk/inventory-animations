@@ -1163,19 +1163,6 @@ public class InventoryFadeInTest
 	}
 
 	@Test
-	public void duplicateExpectationDoesNotRestartRunningFade()
-	{
-		appearAndDraw(0);
-		fadeIn.update(DURATION_NANOS / 2);
-		final int middle = opacity.get();
-
-		fadeIn.expect(SLOT, ITEM, DURATION_NANOS / 2);
-		fadeIn.onSlotDrawn(slot, DURATION_NANOS / 2);
-
-		assertEquals(middle, opacity.get());
-	}
-
-	@Test
 	public void differentItemSupersedesPendingFade()
 	{
 		fadeIn.expect(SLOT, OTHER_ITEM, 0);

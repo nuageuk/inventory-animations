@@ -137,12 +137,6 @@ class InventoryFadeIn
 			return;
 		}
 
-		final Fade existing = fades.get(slot);
-		if (existing != null && existing.itemId == itemId)
-		{
-			return;
-		}
-
 		cancel(slot);
 		fades.put(slot, new Fade(slot, itemId, ANY_QUANTITY, now,
 			fade ? TimeUnit.MILLISECONDS.toNanos(config.fadeInDuration()) : 0,
