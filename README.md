@@ -17,6 +17,8 @@ CAPTURE (hero): assets/demos/hero.gif - a short mixed clip: withdraw, equip, eat
 
 Items fade and scale in when they appear and fade and shrink out when they leave. Items that move or swap slots are not treated as appearing or leaving.
 
+The same animations play wherever the game shows your own inventory: in the inventory tab and in the panel beside the bank, a deposit box, a shop, the Grand Exchange offer screen and price checker, the death's coffer and the Equipment Stats screen. Nothing else is animated: not a shop's stock, offers, the bank's contents, trades or other containers.
+
 <!--
 CAPTURE (inventory fade-in): assets/demos/inventory-fade-in.gif - picking up or withdrawing items with the default settings.
 CAPTURE (inventory fade-out): assets/demos/inventory-fade-out.gif - dropping items with the default settings.
@@ -36,7 +38,7 @@ CAPTURE (quantity pulses): assets/demos/stack-pulses.gif - a stack of runes or c
 
 ## Banking
 
-The inventory beside the bank animates as you deposit and withdraw. The bank's own item grid is never animated. Turn this off with **Animate while banking**.
+The inventory beside the bank or in a deposit box animates as you deposit and withdraw. The bank's own item grid is never animated. Turn this off with **Animate while banking**.
 
 <!--
 CAPTURE (banking): assets/demos/bank-side-animations.gif - withdrawing and depositing with the bank open.
@@ -104,7 +106,7 @@ CAPTURE (settings): assets/screenshots/settings.png - the plugin's settings pane
 
 | Setting | Default | Description |
 | --- | --- | --- |
-| Animate while banking | On | Also animates the inventory and equipment while the bank is open |
+| Animate while banking | On | Also animates the inventory and equipment while the bank or a deposit box is open |
 | Easing | Ease in-out cubic | The easing curve shared by the fade, scale and pulse effects |
 
 Each effect has its own section with an on/off switch, a duration (50 to 600 ms, 150 ms by default) and an intensity:
@@ -138,7 +140,7 @@ Plugins that hide or replace the item sprites in your inventory, such as Invento
 
 - The first bank withdrawal after opening the bank occasionally appears without its animation. The item is unaffected.
 - Only items with the **Eat** or **Drink** menu option get the eating and drinking effects.
-- Only the inventory tab, the inventory beside the bank, the Worn Equipment tab and the bank's worn equipment are animated. Other screens that show your inventory, such as shops, the deposit box, the Grand Exchange and the Equipment Stats screen, are not supported yet.
+- Screens that show your inventory but are not listed under Inventory, such as item sets and party chests, are not animated yet, and nothing is animated while trading.
 
 ## Installation
 
