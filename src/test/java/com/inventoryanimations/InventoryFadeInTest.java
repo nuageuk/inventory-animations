@@ -67,7 +67,7 @@ public class InventoryFadeInTest
 	private final Widget bankside = mock(Widget.class);
 	private final InventoryAnimationsConfig config = mock(InventoryAnimationsConfig.class, CALLS_REAL_METHODS);
 	private final InventoryScaleInOverlay scaleIn = mock(InventoryScaleInOverlay.class);
-	private final InventoryFadeIn fadeIn = new InventoryFadeIn(client, config);
+	private final InventoryFadeIn fadeIn = new InventoryFadeIn(client, config, null);
 	private long clockNanos;
 	private final InventoryFadeIn scalingFadeIn = new InventoryFadeIn(client, config, scaleIn, () -> clockNanos);
 	private final BufferedImage sprite = new BufferedImage(36, 32, BufferedImage.TYPE_INT_ARGB);

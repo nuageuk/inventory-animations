@@ -106,11 +106,6 @@ class InventoryFadeIn
 	/** Read after a sprite has been fetched, so that the time taken to fetch it is not spent from the animation. */
 	private final LongSupplier clock;
 
-	InventoryFadeIn(Client client, InventoryAnimationsConfig config)
-	{
-		this(client, config, null);
-	}
-
 	InventoryFadeIn(Client client, InventoryAnimationsConfig config, InventoryScaleInOverlay scaleIn)
 	{
 		this(client, config, scaleIn, System::nanoTime);
