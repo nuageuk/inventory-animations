@@ -26,17 +26,46 @@
 package com.inventoryanimations;
 
 import net.runelite.api.Client;
+import net.runelite.api.EquipmentInventorySlot;
 import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.widgets.Widget;
 
-/** Finds the inventory slots on screen, which are beside the bank while it is open and in the inventory tab otherwise. */
+/**
+ * Finds the slots on screen. Each animated slot has a key: inventory slots use their index, and equipment slots
+ * use {@link #EQUIPMENT_KEY} plus their {@link EquipmentInventorySlot} index, so the two never collide.
+ * The inventory slots are beside the bank while it is open and in the inventory tab otherwise.
+ */
 final class InventorySlots
 {
-	/** The item the client shows in an empty slot. */
 	/** How long an animation waits for the client to redraw its slot before giving up on it. */
 	static final long REDRAW_TIMEOUT_NANOS = 1_000_000_000L;
 
+	/** The key of the first equipment slot, which is above every inventory slot. */
+	static final int EQUIPMENT_KEY = 100;
+
+	/** The item the client shows in an empty slot. */
 	private static final int EMPTY_SLOT_ITEM = 6512;
+
+	/** The item icon is the second child of each equipment slot's layer. */
+	private static final int EQUIPMENT_ICON_CHILD = 1;
+
+	/** Per equipment slot, the layer in the worn equipment tab, the equipment stats screen, and the bank. */
+	private static final int[][] EQUIPMENT_LAYERS = new int[EquipmentInventorySlot.AMMO.getSlotIdx() + 1][];
+
+	static
+	{
+		EQUIPMENT_LAYERS[EquipmentInventorySlot.HEAD.getSlotIdx()] = new int[]{InterfaceID.Wornitems.SLOT0, InterfaceID.Equipment.SLOT0, InterfaceID.Bankmain.WORNSLOT0};
+		EQUIPMENT_LAYERS[EquipmentInventorySlot.CAPE.getSlotIdx()] = new int[]{InterfaceID.Wornitems.SLOT1, InterfaceID.Equipment.SLOT1, InterfaceID.Bankmain.WORNSLOT1};
+		EQUIPMENT_LAYERS[EquipmentInventorySlot.AMULET.getSlotIdx()] = new int[]{InterfaceID.Wornitems.SLOT2, InterfaceID.Equipment.SLOT2, InterfaceID.Bankmain.WORNSLOT2};
+		EQUIPMENT_LAYERS[EquipmentInventorySlot.WEAPON.getSlotIdx()] = new int[]{InterfaceID.Wornitems.SLOT3, InterfaceID.Equipment.SLOT3, InterfaceID.Bankmain.WORNSLOT3};
+		EQUIPMENT_LAYERS[EquipmentInventorySlot.BODY.getSlotIdx()] = new int[]{InterfaceID.Wornitems.SLOT4, InterfaceID.Equipment.SLOT4, InterfaceID.Bankmain.WORNSLOT4};
+		EQUIPMENT_LAYERS[EquipmentInventorySlot.SHIELD.getSlotIdx()] = new int[]{InterfaceID.Wornitems.SLOT5, InterfaceID.Equipment.SLOT5, InterfaceID.Bankmain.WORNSLOT5};
+		EQUIPMENT_LAYERS[EquipmentInventorySlot.LEGS.getSlotIdx()] = new int[]{InterfaceID.Wornitems.SLOT7, InterfaceID.Equipment.SLOT7, InterfaceID.Bankmain.WORNSLOT7};
+		EQUIPMENT_LAYERS[EquipmentInventorySlot.GLOVES.getSlotIdx()] = new int[]{InterfaceID.Wornitems.SLOT9, InterfaceID.Equipment.SLOT9, InterfaceID.Bankmain.WORNSLOT9};
+		EQUIPMENT_LAYERS[EquipmentInventorySlot.BOOTS.getSlotIdx()] = new int[]{InterfaceID.Wornitems.SLOT10, InterfaceID.Equipment.SLOT10, InterfaceID.Bankmain.WORNSLOT10};
+		EQUIPMENT_LAYERS[EquipmentInventorySlot.RING.getSlotIdx()] = new int[]{InterfaceID.Wornitems.SLOT12, InterfaceID.Equipment.SLOT12, InterfaceID.Bankmain.WORNSLOT12};
+		EQUIPMENT_LAYERS[EquipmentInventorySlot.AMMO.getSlotIdx()] = new int[]{InterfaceID.Wornitems.SLOT13, InterfaceID.Equipment.SLOT13, InterfaceID.Bankmain.WORNSLOT13};
+	}
 
 	private InventorySlots()
 	{
@@ -48,15 +77,43 @@ final class InventorySlots
 		return isBanking(client) ? client.getWidget(InterfaceID.Bankside.ITEMS) : client.getWidget(InterfaceID.Inventory.ITEMS);
 	}
 
+	/**
+	 * Returns the widget currently showing the slot with the given key, or null if it is not on screen.
+	 * Of an equipment slot, this is its icon in whichever equipment interface is visible.
+	 */
+	static Widget widget(Client client, int key)
+	{
+		if (key < EQUIPMENT_KEY)
+		{
+			final Widget items = active(client);
+			return items == null ? null : items.getChild(key);
+		}
+
+		final int[] layers = EQUIPMENT_LAYERS[key - EQUIPMENT_KEY];
+		for (int id : layers == null ? new int[0] : layers)
+		{
+			final Widget layer = client.getWidget(id);
+			if (layer != null && !layer.isHidden())
+			{
+				return layer.getChild(EQUIPMENT_ICON_CHILD);
+			}
+		}
+		return null;
+	}
+
 	static boolean isBanking(Client client)
 	{
 		final Widget bankside = client.getWidget(InterfaceID.Bankside.ITEMS);
 		return bankside != null && !bankside.isHidden();
 	}
 
-	/** Whether the slot belongs to the inventory the player is looking at, rather than the one hidden behind it. */
-	static boolean isActive(Client client, Widget slot)
+	/** Whether the widget is the one on screen for the key, rather than one hidden behind it. */
+	static boolean isActive(Client client, int key, Widget slot)
 	{
+		if (key >= EQUIPMENT_KEY)
+		{
+			return widget(client, key) == slot;
+		}
 		return slot.getParentId() == (isBanking(client) ? InterfaceID.Bankside.ITEMS : InterfaceID.Inventory.ITEMS);
 	}
 

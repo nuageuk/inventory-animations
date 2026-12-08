@@ -56,6 +56,7 @@ class InventoryFadeIn
 
 	private static class Fade
 	{
+		private final int key;
 		private final int itemId;
 		/** The quantity the slot must show before this begins, so the drawn stack number is the updated one. */
 		private final int quantity;
@@ -83,8 +84,9 @@ class InventoryFadeIn
 		/** The opacity we last wrote, or UNSET if we have not written to the current widget. */
 		private int applied = UNSET;
 
-		private Fade(int itemId, int quantity, long registered, long fadeDuration, int startOpacity, long scaleDuration, float scale, boolean pulse)
+		private Fade(int key, int itemId, int quantity, long registered, long fadeDuration, int startOpacity, long scaleDuration, float scale, boolean pulse)
 		{
+			this.key = key;
 			this.itemId = itemId;
 			this.quantity = quantity;
 			this.registered = registered;
@@ -134,7 +136,7 @@ class InventoryFadeIn
 		}
 
 		cancel(slot);
-		fades.put(slot, new Fade(itemId, ANY_QUANTITY, now,
+		fades.put(slot, new Fade(slot, itemId, ANY_QUANTITY, now,
 			fade ? TimeUnit.MILLISECONDS.toNanos(config.fadeInDuration()) : 0,
 			255 * (100 - config.fadeInVisibility()) / 100,
 			scale ? TimeUnit.MILLISECONDS.toNanos(config.scaleInDuration()) : 0,
@@ -153,7 +155,7 @@ class InventoryFadeIn
 		}
 
 		cancel(slot);
-		fades.put(slot, new Fade(item.getId(), item.getQuantity(), now, 0, 0,
+		fades.put(slot, new Fade(slot, item.getId(), item.getQuantity(), now, 0, 0,
 			TimeUnit.MILLISECONDS.toNanos(increase ? config.pulseUpDuration() : config.pulseDownDuration()),
 			(increase ? config.pulseUpScale() : config.pulseDownScale()) / 100f, true));
 	}
@@ -177,7 +179,7 @@ class InventoryFadeIn
 	void onSlotDrawn(Widget slot, long now)
 	{
 		// The inventory behind the bank is redrawn too, but its slots are not on screen and must not take the fade
-		if (slot == null || !InventorySlots.isActive(client, slot) || slot.isHidden())
+		if (slot == null || !InventorySlots.isActive(client, slot.getIndex(), slot) || slot.isHidden())
 		{
 			return;
 		}
@@ -232,7 +234,7 @@ class InventoryFadeIn
 
 		final Widget items = InventorySlots.active(client);
 		final boolean visible = items != null && !items.isHidden();
-		final boolean spriteFetched = bindPending(items, visible, now);
+		final boolean spriteFetched = bindPending(visible, now);
 		// Those bound together start together, once every sprite they needed has been fetched
 		final long started = spriteFetched ? Math.max(now, clock.getAsLong()) : now;
 		for (Iterator<Map.Entry<Integer, Fade>> it = fades.entrySet().iterator(); it.hasNext(); )
@@ -244,7 +246,7 @@ class InventoryFadeIn
 				continue;
 			}
 
-			final Widget slot = items == null ? null : items.getChild(entry.getKey());
+			final Widget slot = InventorySlots.widget(client, entry.getKey());
 			if (slot == null)
 			{
 				// The widgets have been torn down, so there is nothing left to restore
@@ -268,7 +270,7 @@ class InventoryFadeIn
 					it.remove();
 				}
 			}
-			else if (step(fade, slot, visible, now))
+			else if (step(fade, slot, isEquipment(fade) || visible, now))
 			{
 				it.remove();
 			}
@@ -279,7 +281,7 @@ class InventoryFadeIn
 	 * Drops pending fades that can no longer begin and binds those whose slot now shows its item,
 	 * without starting them. Returns whether any of them needed a sprite.
 	 */
-	private boolean bindPending(Widget items, boolean visible, long now)
+	private boolean bindPending(boolean visible, long now)
 	{
 		boolean spriteFetched = false;
 		for (Iterator<Map.Entry<Integer, Fade>> it = fades.entrySet().iterator(); it.hasNext(); )
@@ -291,14 +293,14 @@ class InventoryFadeIn
 				continue;
 			}
 
-			final Widget slot = items == null ? null : items.getChild(entry.getKey());
-			if (!visible || now - fade.registered > InventorySlots.REDRAW_TIMEOUT_NANOS)
+			final Widget slot = InventorySlots.widget(client, entry.getKey());
+			if (!(isEquipment(fade) ? slot != null : visible) || now - fade.registered > InventorySlots.REDRAW_TIMEOUT_NANOS)
 			{
 				it.remove();
 			}
-			else if (slot != null && slot.getParentId() == InterfaceID.Bankside.ITEMS && matches(fade, slot))
+			else if (slot != null && (isEquipment(fade) || slot.getParentId() == InterfaceID.Bankside.ITEMS) && matches(fade, slot))
 			{
-				// The inventory script does not announce redraws beside the bank, so bind once the slot shows its item
+				// Redraws of the slots beside the bank and of equipment are not announced, so bind once the slot shows its item
 				spriteFetched |= acquire(fade, slot);
 			}
 		}
@@ -325,7 +327,7 @@ class InventoryFadeIn
 		// A fade bound during a redraw holds its first frame until the update gives it a start
 		final long elapsed = fade.start == NOT_STARTED ? 0 : now - fade.start;
 		final int hidden = fade.sprite == null ? fade.startOpacity : HIDDEN;
-		if (!visible || elapsed >= fade.duration || fade.original >= hidden || (fade.sprite != null && mustShowNative(slot, now)))
+		if (!visible || elapsed >= fade.duration || fade.original >= hidden || (fade.sprite != null && mustShowNative(fade, slot, now)))
 		{
 			restore(fade);
 			return true;
@@ -343,7 +345,7 @@ class InventoryFadeIn
 			final float startAlpha = 1f - fade.startOpacity / (float) HIDDEN;
 			final float alpha = fade.fadeDuration == 0 ? 1f : startAlpha + (1f - startAlpha) * easing.apply(elapsed / (float) fade.fadeDuration);
 			fade.applied = HIDDEN;
-			scaleIn.show(slot, fade.sprite, scaleAt(fade, elapsed, easing), alpha, now);
+			scaleIn.show(fade.key, slot, fade.sprite, scaleAt(fade, elapsed, easing), alpha, now);
 		}
 		slot.setOpacity(fade.applied);
 		return false;
@@ -365,10 +367,15 @@ class InventoryFadeIn
 		return fade.scale + (1f - fade.scale) * easing.apply(progress);
 	}
 
-	/** A slot is not left invisible if it is dragged, as that is drawn natively, or if the overlay is not drawing its replacement. */
-	private boolean mustShowNative(Widget slot, long now)
+	private static boolean isEquipment(Fade fade)
 	{
-		return isDragged(slot) || scaleIn.isStalled(slot.getIndex(), now);
+		return fade.key >= InventorySlots.EQUIPMENT_KEY;
+	}
+
+	/** A slot is not left invisible if it is dragged, as that is drawn natively, or if the overlay is not drawing its replacement. */
+	private boolean mustShowNative(Fade fade, Widget slot, long now)
+	{
+		return isDragged(slot) || scaleIn.isStalled(fade.key, now);
 	}
 
 	private boolean isDragged(Widget slot)
@@ -381,7 +388,7 @@ class InventoryFadeIn
 	{
 		if (fade.sprite != null)
 		{
-			scaleIn.remove(fade.widget.getIndex());
+			scaleIn.remove(fade.key);
 		}
 
 		// Only undo our own write; if someone else has changed the opacity since, leave it alone

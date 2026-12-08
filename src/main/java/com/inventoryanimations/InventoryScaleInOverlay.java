@@ -100,9 +100,9 @@ class InventoryScaleInOverlay extends Overlay
 	}
 
 	/** Sets how large and how opaque the slot's sprite is drawn this frame, where 1 is its native size and fully opaque. */
-	void show(Widget slot, BufferedImage sprite, float scale, float alpha, long now)
+	void show(int key, Widget slot, BufferedImage sprite, float scale, float alpha, long now)
 	{
-		final Scaled entry = scaled.computeIfAbsent(slot.getIndex(), i -> new Scaled(now));
+		final Scaled entry = scaled.computeIfAbsent(key, i -> new Scaled(now));
 		entry.slot = slot;
 		entry.sprite = sprite;
 		entry.scale = scale;
@@ -133,10 +133,11 @@ class InventoryScaleInOverlay extends Overlay
 
 	void render(Graphics2D graphics, long now)
 	{
-		for (Scaled entry : scaled.values())
+		for (Map.Entry<Integer, Scaled> pair : scaled.entrySet())
 		{
-			// Only the slots of the inventory the player is looking at, not the one hidden behind the bank
-			if (!InventorySlots.isActive(client, entry.slot) || entry.slot.isHidden())
+			final Scaled entry = pair.getValue();
+			// Only the slots on screen, not the inventory hidden behind the bank
+			if (!InventorySlots.isActive(client, pair.getKey(), entry.slot) || entry.slot.isHidden())
 			{
 				continue;
 			}

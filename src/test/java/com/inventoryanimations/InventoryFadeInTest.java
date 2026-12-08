@@ -156,7 +156,7 @@ public class InventoryFadeInTest
 
 	private void verifyShown(int times, float scale, float alpha)
 	{
-		verify(scaleIn, times(times)).show(eq(slot), eq(sprite), floatThat(value -> Math.abs(value - scale) < 0.001f),
+		verify(scaleIn, times(times)).show(eq(SLOT), eq(slot), eq(sprite), floatThat(value -> Math.abs(value - scale) < 0.001f),
 			floatThat(value -> Math.abs(value - alpha) < 0.001f), anyLong());
 	}
 
@@ -217,7 +217,7 @@ public class InventoryFadeInTest
 
 		assertEquals(START_OPACITY - START_OPACITY / 2, opacity.get());
 		verify(scaleIn, never()).sprite(slot);
-		verify(scaleIn, never()).show(eq(slot), eq(sprite), anyFloat(), anyFloat(), anyLong());
+		verify(scaleIn, never()).show(eq(SLOT), eq(slot), eq(sprite), anyFloat(), anyFloat(), anyLong());
 	}
 
 	@Test
@@ -244,7 +244,7 @@ public class InventoryFadeInTest
 		scalingFadeIn.onSlotDrawn(slot, 0);
 
 		verify(slot, never()).setOpacity(anyInt());
-		verify(scaleIn, never()).show(eq(slot), eq(sprite), anyFloat(), anyFloat(), anyLong());
+		verify(scaleIn, never()).show(eq(SLOT), eq(slot), eq(sprite), anyFloat(), anyFloat(), anyLong());
 	}
 
 	@Test
@@ -328,7 +328,7 @@ public class InventoryFadeInTest
 		scalingFadeIn.update(DURATION_NANOS / 2);
 
 		assertEquals(START_OPACITY - START_OPACITY / 2, opacity.get());
-		verify(scaleIn, never()).show(eq(slot), eq(sprite), anyFloat(), anyFloat(), anyLong());
+		verify(scaleIn, never()).show(eq(SLOT), eq(slot), eq(sprite), anyFloat(), anyFloat(), anyLong());
 	}
 
 	@Test
@@ -339,7 +339,7 @@ public class InventoryFadeInTest
 		appearAndDrawScaled(0);
 
 		assertEquals(255, opacity.get());
-		verify(scaleIn, never()).show(eq(slot), eq(sprite), anyFloat(), anyFloat(), anyLong());
+		verify(scaleIn, never()).show(eq(SLOT), eq(slot), eq(sprite), anyFloat(), anyFloat(), anyLong());
 	}
 
 	/** Registers a pulse and draws the slot as the client does once it shows the new quantity. */
@@ -403,8 +403,8 @@ public class InventoryFadeInTest
 
 		assertEquals(255, opacities.get(first).get());
 		assertEquals(255, opacities.get(second).get());
-		verify(scaleIn).show(eq(first), eq(sprite), floatThat(value -> Math.abs(value - 0.85f) < 0.001f), eq(1f), anyLong());
-		verify(scaleIn).show(eq(second), eq(sprite), floatThat(value -> Math.abs(value - 0.85f) < 0.001f), eq(1f), anyLong());
+		verify(scaleIn).show(eq(first.getIndex()), eq(first), eq(sprite), floatThat(value -> Math.abs(value - 0.85f) < 0.001f), eq(1f), anyLong());
+		verify(scaleIn).show(eq(second.getIndex()), eq(second), eq(sprite), floatThat(value -> Math.abs(value - 0.85f) < 0.001f), eq(1f), anyLong());
 
 		scalingFadeIn.update(DURATION_NANOS);
 
@@ -506,7 +506,7 @@ public class InventoryFadeInTest
 		scalingFadeIn.update(DURATION_NANOS / 2);
 
 		verify(slot, never()).setOpacity(anyInt());
-		verify(scaleIn, never()).show(eq(slot), eq(sprite), anyFloat(), anyFloat(), anyLong());
+		verify(scaleIn, never()).show(eq(SLOT), eq(slot), eq(sprite), anyFloat(), anyFloat(), anyLong());
 	}
 
 	@Test
@@ -607,7 +607,7 @@ public class InventoryFadeInTest
 
 		assertEquals(255, opacities.get(side).get());
 		verify(scaleIn).sprite(side);
-		verify(scaleIn).show(eq(side), eq(sprite), floatThat(value -> Math.abs(value - 1f) < 0.001f), eq(1f), anyLong());
+		verify(scaleIn).show(eq(side.getIndex()), eq(side), eq(sprite), floatThat(value -> Math.abs(value - 1f) < 0.001f), eq(1f), anyLong());
 
 		scalingFadeIn.update(2 * MS + DURATION_NANOS);
 		assertEquals(0, opacities.get(side).get());
@@ -694,7 +694,7 @@ public class InventoryFadeInTest
 
 	private void verifyShownOnce(Widget widget, float scale)
 	{
-		verify(scaleIn).show(eq(widget), eq(sprite), floatThat(value -> Math.abs(value - scale) < 0.001f), eq(1f), anyLong());
+		verify(scaleIn).show(eq(widget.getIndex()), eq(widget), eq(sprite), floatThat(value -> Math.abs(value - scale) < 0.001f), eq(1f), anyLong());
 	}
 
 	@Test
@@ -898,8 +898,8 @@ public class InventoryFadeInTest
 		scalingFadeIn.update(MS);
 		scalingFadeIn.update(2 * MS);
 
-		verify(scaleIn).show(eq(slot), eq(sprite), anyFloat(), anyFloat(), eq(MS));
-		verify(scaleIn).show(eq(slot), eq(sprite), anyFloat(), anyFloat(), eq(2 * MS));
+		verify(scaleIn).show(eq(SLOT), eq(slot), eq(sprite), anyFloat(), anyFloat(), eq(MS));
+		verify(scaleIn).show(eq(SLOT), eq(slot), eq(sprite), anyFloat(), anyFloat(), eq(2 * MS));
 	}
 
 	@Test

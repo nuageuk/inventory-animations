@@ -26,6 +26,7 @@
 package com.inventoryanimations;
 
 import net.runelite.api.Client;
+import net.runelite.api.EquipmentInventorySlot;
 import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.widgets.Widget;
 import org.junit.Test;
@@ -95,16 +96,16 @@ public class InventorySlotsTest
 		final Widget side = slotUnder(InterfaceID.Bankside.ITEMS, 385, false);
 		final Widget bank = slotUnder(InterfaceID.Bankmain.ITEMS, 385, false);
 
-		assertTrue(InventorySlots.isActive(client, main));
-		assertFalse(InventorySlots.isActive(client, side));
-		assertFalse(InventorySlots.isActive(client, bank));
+		assertTrue(InventorySlots.isActive(client, 0, main));
+		assertFalse(InventorySlots.isActive(client, 0, side));
+		assertFalse(InventorySlots.isActive(client, 0, bank));
 
 		// Both inventories can be visible for a moment while the bank opens, but the bank's counts
 		when(client.getWidget(InterfaceID.Bankside.ITEMS)).thenReturn(bankside);
 
-		assertFalse(InventorySlots.isActive(client, main));
-		assertTrue(InventorySlots.isActive(client, side));
-		assertFalse(InventorySlots.isActive(client, bank));
+		assertFalse(InventorySlots.isActive(client, 0, main));
+		assertTrue(InventorySlots.isActive(client, 0, side));
+		assertFalse(InventorySlots.isActive(client, 0, bank));
 	}
 
 	@Test
@@ -116,5 +117,57 @@ public class InventorySlotsTest
 		assertTrue(InventorySlots.isEmpty(slotUnder(InterfaceID.Bankside.ITEMS, -1, false)));
 		assertFalse(InventorySlots.isEmpty(slotUnder(InterfaceID.Bankside.ITEMS, 385, false)));
 		assertFalse(InventorySlots.isEmpty(slotUnder(InterfaceID.Inventory.ITEMS, 385, false)));
+	}
+
+	private Widget layerWithIcon(int layerId, boolean hidden)
+	{
+		final Widget layer = mock(Widget.class);
+		final Widget icon = mock(Widget.class);
+		when(layer.isHidden()).thenReturn(hidden);
+		when(layer.getChild(1)).thenReturn(icon);
+		when(client.getWidget(layerId)).thenReturn(layer);
+		return icon;
+	}
+
+	@Test
+	public void findsEachEquipmentSlotInWhicheverInterfaceIsVisible()
+	{
+		final int weapon = InventorySlots.EQUIPMENT_KEY + EquipmentInventorySlot.WEAPON.getSlotIdx();
+		final Widget worn = layerWithIcon(InterfaceID.Wornitems.SLOT3, true);
+		final Widget stats = layerWithIcon(InterfaceID.Equipment.SLOT3, true);
+		final Widget bank = layerWithIcon(InterfaceID.Bankmain.WORNSLOT3, true);
+		assertNull(InventorySlots.widget(client, weapon));
+
+		when(client.getWidget(InterfaceID.Bankmain.WORNSLOT3).isHidden()).thenReturn(false);
+		assertEquals(bank, InventorySlots.widget(client, weapon));
+		assertTrue(InventorySlots.isActive(client, weapon, bank));
+		assertFalse(InventorySlots.isActive(client, weapon, worn));
+
+		when(client.getWidget(InterfaceID.Equipment.SLOT3).isHidden()).thenReturn(false);
+		assertEquals(stats, InventorySlots.widget(client, weapon));
+
+		when(client.getWidget(InterfaceID.Wornitems.SLOT3).isHidden()).thenReturn(false);
+		assertEquals(worn, InventorySlots.widget(client, weapon));
+	}
+
+	@Test
+	public void mapsEveryEquipmentSlotToItsOwnLayersAndLeavesTheRestUnmapped()
+	{
+		final int[][] expected = {
+			{0, InterfaceID.Wornitems.SLOT0}, {1, InterfaceID.Wornitems.SLOT1}, {2, InterfaceID.Wornitems.SLOT2},
+			{3, InterfaceID.Wornitems.SLOT3}, {4, InterfaceID.Wornitems.SLOT4}, {5, InterfaceID.Wornitems.SLOT5},
+			{7, InterfaceID.Wornitems.SLOT7}, {9, InterfaceID.Wornitems.SLOT9}, {10, InterfaceID.Wornitems.SLOT10},
+			{12, InterfaceID.Wornitems.SLOT12}, {13, InterfaceID.Wornitems.SLOT13},
+		};
+		for (int[] pair : expected)
+		{
+			final Widget icon = layerWithIcon(pair[1], false);
+			assertEquals("slot " + pair[0], icon, InventorySlots.widget(client, InventorySlots.EQUIPMENT_KEY + pair[0]));
+		}
+		// The slot indices with no widget in any interface are never animated
+		for (int unmapped : new int[]{6, 8, 11})
+		{
+			assertNull(InventorySlots.widget(client, InventorySlots.EQUIPMENT_KEY + unmapped));
+		}
 	}
 }

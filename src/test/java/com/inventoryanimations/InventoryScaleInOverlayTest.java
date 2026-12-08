@@ -66,6 +66,11 @@ public class InventoryScaleInOverlayTest
 		return image;
 	}
 
+	private void show(Widget slot, BufferedImage sprite, float scale, float alpha, long now)
+	{
+		overlay.show(slot.getIndex(), slot, sprite, scale, alpha, now);
+	}
+
 	/** A slot widget at the given index, drawn left to right across the canvas. */
 	private static Widget slot(int index, int x)
 	{
@@ -92,8 +97,8 @@ public class InventoryScaleInOverlayTest
 	@Test
 	public void drawsEverySlotWhenSeveralAreAnimatingAtOnce()
 	{
-		overlay.show(slot(12, 10), solid(RED), 0.9f, 1f, 0);
-		overlay.show(slot(14, 110), solid(BLUE), 0.9f, 1f, 0);
+		show(slot(12, 10), solid(RED), 0.9f, 1f, 0);
+		show(slot(14, 110), solid(BLUE), 0.9f, 1f, 0);
 
 		overlay.render(graphics);
 
@@ -105,8 +110,8 @@ public class InventoryScaleInOverlayTest
 	public void drawsEverySlotWhateverTheirOrder()
 	{
 		// The later slot is registered first and holds the other sprite, as when two stacks swap places
-		overlay.show(slot(14, 110), solid(RED), 0.9f, 1f, 0);
-		overlay.show(slot(12, 10), solid(BLUE), 0.9f, 1f, 0);
+		show(slot(14, 110), solid(RED), 0.9f, 1f, 0);
+		show(slot(12, 10), solid(BLUE), 0.9f, 1f, 0);
 
 		overlay.render(graphics);
 
@@ -117,15 +122,15 @@ public class InventoryScaleInOverlayTest
 	@Test
 	public void drawsEverySlotAcrossRepeatedFrames()
 	{
-		overlay.show(slot(12, 10), solid(RED), 0.9f, 1f, 0);
-		overlay.show(slot(14, 110), solid(BLUE), 0.9f, 1f, 0);
+		show(slot(12, 10), solid(RED), 0.9f, 1f, 0);
+		show(slot(14, 110), solid(BLUE), 0.9f, 1f, 0);
 
 		overlay.render(graphics);
-		overlay.show(slot(12, 10), solid(RED), 0.9f, 1f, 0);
-		overlay.show(slot(14, 110), solid(BLUE), 0.9f, 1f, 0);
+		show(slot(12, 10), solid(RED), 0.9f, 1f, 0);
+		show(slot(14, 110), solid(BLUE), 0.9f, 1f, 0);
 		overlay.render(graphics);
 		overlay.remove(12);
-		overlay.show(slot(14, 110), solid(BLUE), 0.9f, 1f, 0);
+		show(slot(14, 110), solid(BLUE), 0.9f, 1f, 0);
 		overlay.render(graphics);
 
 		assertEquals(BLUE, canvas.getRGB(128, 20));
@@ -144,8 +149,8 @@ public class InventoryScaleInOverlayTest
 		@Test
 	public void onlyTheInterfaceOnScreenDrawsItsSlots()
 	{
-		overlay.show(slot(12, 10, INVENTORY), solid(RED), 1f, 1f, 0);
-		overlay.show(slot(14, 110, BANKSIDE), solid(BLUE), 1f, 1f, 0);
+		show(slot(12, 10, INVENTORY), solid(RED), 1f, 1f, 0);
+		show(slot(14, 110, BANKSIDE), solid(BLUE), 1f, 1f, 0);
 
 		overlay.render(graphics);
 		assertEquals(RED, canvas.getRGB(28, 20));
@@ -174,7 +179,7 @@ public class InventoryScaleInOverlayTest
 	public void spriteNotDrawnForSeveralFramesIsStalled()
 	{
 		openBank();
-		overlay.show(slot(14, 110, BANKSIDE), solid(RED), 1f, 1f, 10 * MS);
+		show(slot(14, 110, BANKSIDE), solid(RED), 1f, 1f, 10 * MS);
 
 		assertFalse(overlay.isStalled(14, 10 * MS));
 		assertFalse(overlay.isStalled(14, 10 * MS + STALL_NANOS - MS));
@@ -184,7 +189,7 @@ public class InventoryScaleInOverlayTest
 	@Test
 	public void inventorySpriteNotDrawnForSeveralFramesIsStalled()
 	{
-		overlay.show(slot(12, 10, INVENTORY), solid(RED), 1f, 1f, 10 * MS);
+		show(slot(12, 10, INVENTORY), solid(RED), 1f, 1f, 10 * MS);
 
 		assertTrue(overlay.isStalled(12, 10 * MS + STALL_NANOS));
 	}
@@ -193,7 +198,7 @@ public class InventoryScaleInOverlayTest
 	public void drawingTheSpriteClearsTheStall()
 	{
 		openBank();
-		overlay.show(slot(14, 110, BANKSIDE), solid(RED), 1f, 1f, 10 * MS);
+		show(slot(14, 110, BANKSIDE), solid(RED), 1f, 1f, 10 * MS);
 
 		overlay.render(graphics, 10 * MS + STALL_NANOS - MS);
 
@@ -207,10 +212,10 @@ public class InventoryScaleInOverlayTest
 	{
 		final Widget widget = slot(14, 110, BANKSIDE);
 		openBank();
-		overlay.show(widget, solid(RED), 1f, 1f, 10 * MS);
+		show(widget, solid(RED), 1f, 1f, 10 * MS);
 
 		// The animation keeps updating the entry every frame, which is not the same as the overlay having drawn it
-		overlay.show(widget, solid(RED), 1f, 1f, 10 * MS + STALL_NANOS - MS);
+		show(widget, solid(RED), 1f, 1f, 10 * MS + STALL_NANOS - MS);
 
 		assertTrue(overlay.isStalled(14, 10 * MS + STALL_NANOS));
 	}
@@ -221,7 +226,7 @@ public class InventoryScaleInOverlayTest
 		final Widget hidden = slot(14, 110, BANKSIDE);
 		when(hidden.isHidden()).thenReturn(true);
 		openBank();
-		overlay.show(hidden, solid(RED), 1f, 1f, 10 * MS);
+		show(hidden, solid(RED), 1f, 1f, 10 * MS);
 
 		overlay.render(graphics, 10 * MS + STALL_NANOS - MS);
 
@@ -232,7 +237,7 @@ public class InventoryScaleInOverlayTest
 	public void removedSpriteIsNotStalled()
 	{
 		openBank();
-		overlay.show(slot(14, 110, BANKSIDE), solid(RED), 1f, 1f, 10 * MS);
+		show(slot(14, 110, BANKSIDE), solid(RED), 1f, 1f, 10 * MS);
 
 		overlay.remove(14);
 
@@ -244,7 +249,7 @@ public class InventoryScaleInOverlayTest
 	{
 		final Widget hidden = slot(12, 10);
 		when(hidden.isHidden()).thenReturn(true);
-		overlay.show(hidden, solid(RED), 0.9f, 1f, 0);
+		show(hidden, solid(RED), 0.9f, 1f, 0);
 
 		overlay.render(graphics);
 
