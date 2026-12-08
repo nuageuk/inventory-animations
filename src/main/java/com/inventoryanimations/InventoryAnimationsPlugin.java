@@ -193,10 +193,5 @@ public class InventoryAnimationsPlugin extends Plugin
 		{
 			fadeIn.onSlotDrawn(client.getScriptActiveWidget(), System.nanoTime());
 		}
-		else if (fadeIn.isAnimating())
-		{
-			// The bank's slots are drawn by scripts that have no known id, so recognise them by the slot they draw
-			fadeIn.onBanksideSlotDrawn(client.getScriptActiveWidget(), System.nanoTime());
-		}
 	}
 }

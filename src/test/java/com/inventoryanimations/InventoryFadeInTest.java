@@ -767,43 +767,19 @@ public class InventoryFadeInTest
 	}
 
 	@Test
-	public void banksideRedrawHoldsTheSlotInvisibleBeforeTheNextFrame()
+	public void banksideRedrawsDuringTheAnimationReapplyTheFadeWithoutRestartingIt()
 	{
 		doReturn(false).when(config).fadeIn();
 		bankOpen();
 		final Widget side = banksideWithdrawal(SLOT);
 		redrawBanksideSlot(side, ITEM);
-
-		scalingFadeIn.onBanksideSlotDrawn(side, MS);
-
-		assertEquals(255, opacities.get(side).get());
-		verifyShownOnce(side, 0.65f);
-
-		// The animation starts at the next update, not when the slot was drawn
-		scalingFadeIn.update(5 * MS);
-		scalingFadeIn.update(5 * MS + DURATION_NANOS / 2);
-		verifyShownOnce(side, 0.825f);
-
-		scalingFadeIn.update(5 * MS + DURATION_NANOS);
-		assertEquals(0, opacities.get(side).get());
-	}
-
-	@Test
-	public void repeatedBanksideRedrawsReapplyTheFadeWithoutRestartingIt()
-	{
-		doReturn(false).when(config).fadeIn();
-		bankOpen();
-		final Widget side = banksideWithdrawal(SLOT);
-		redrawBanksideSlot(side, ITEM);
-		scalingFadeIn.onBanksideSlotDrawn(side, MS);
 		scalingFadeIn.update(2 * MS);
 		scalingFadeIn.update(2 * MS + DURATION_NANOS / 2);
 
 		// A later rebuild resets the opacity, and the same slot is drawn again
 		redrawBanksideSlot(side, ITEM);
 		assertEquals(0, opacities.get(side).get());
-		scalingFadeIn.onBanksideSlotDrawn(side, 2 * MS + DURATION_NANOS / 2);
-		scalingFadeIn.onBanksideSlotDrawn(side, 2 * MS + DURATION_NANOS / 2);
+		scalingFadeIn.update(2 * MS + DURATION_NANOS / 2 + MS);
 
 		assertEquals(255, opacities.get(side).get());
 		verify(scaleIn).sprite(side);
@@ -813,7 +789,7 @@ public class InventoryFadeInTest
 	}
 
 	@Test
-	public void banksideSlotsDrawnSeparatelyStartTogether()
+	public void banksideSlotsRedrawnInTheSameFrameStartTogether()
 	{
 		doReturn(false).when(config).fadeIn();
 		bankOpen();
@@ -822,55 +798,11 @@ public class InventoryFadeInTest
 		redrawBanksideSlot(first, ITEM);
 		redrawBanksideSlot(second, ITEM);
 
-		scalingFadeIn.onBanksideSlotDrawn(first, MS);
-		scalingFadeIn.onBanksideSlotDrawn(second, 30 * MS);
 		scalingFadeIn.update(40 * MS);
 		scalingFadeIn.update(40 * MS + DURATION_NANOS / 2);
 
 		verifyShownOnce(first, 0.825f);
 		verifyShownOnce(second, 0.825f);
-	}
-
-	@Test
-	public void unrelatedScriptCallbacksChangeNothing()
-	{
-		bankOpen();
-		final Widget side = banksideWithdrawal(SLOT);
-		final Widget hiddenSide = banksideSlot(4, ITEM);
-		when(hiddenSide.isHidden()).thenReturn(true);
-		scalingFadeIn.expect(4, ITEM, 0);
-		final Widget main = hiddenMainSlot(SLOT, ITEM);
-
-		scalingFadeIn.onBanksideSlotDrawn(null, MS);
-		scalingFadeIn.onBanksideSlotDrawn(main, MS);
-		scalingFadeIn.onBanksideSlotDrawn(hiddenSide, MS);
-		// Still showing the empty slot, or something other than what is awaited
-		scalingFadeIn.onBanksideSlotDrawn(side, MS);
-		redrawBanksideSlot(side, OTHER_ITEM);
-		scalingFadeIn.onBanksideSlotDrawn(side, MS);
-
-		verify(side, never()).setOpacity(anyInt());
-		verify(hiddenSide, never()).setOpacity(anyInt());
-		verify(main, never()).setOpacity(anyInt());
-		verify(scaleIn, never()).sprite(any());
-	}
-
-	@Test
-	public void unrelatedCallbackDoesNotReplaceARunningAnimation()
-	{
-		doReturn(false).when(config).fadeIn();
-		bankOpen();
-		final Widget side = banksideWithdrawal(SLOT);
-		redrawBanksideSlot(side, ITEM);
-		scalingFadeIn.onBanksideSlotDrawn(side, MS);
-		scalingFadeIn.update(2 * MS);
-
-		// The slot now shows something else, as when another item has taken its place before the fade is cancelled
-		redrawBanksideSlot(side, OTHER_ITEM);
-		scalingFadeIn.onBanksideSlotDrawn(side, 3 * MS);
-
-		assertEquals(0, opacities.get(side).get());
-		verify(scaleIn).sprite(side);
 	}
 
 	@Test
@@ -882,21 +814,20 @@ public class InventoryFadeInTest
 		when(scaleIn.sprite(side)).thenReturn(sprite);
 		scalingFadeIn.pulse(SLOT, new Item(ITEM, 100), true, 0);
 
-		scalingFadeIn.onBanksideSlotDrawn(side, MS);
+		scalingFadeIn.update(MS);
 		verify(side, never()).setOpacity(anyInt());
 
 		when(side.getItemQuantity()).thenReturn(100);
-		scalingFadeIn.onBanksideSlotDrawn(side, 2 * MS);
+		scalingFadeIn.update(2 * MS);
 		assertEquals(255, opacities.get(side).get());
 	}
 
 	@Test
-	public void updateStillBindsWhenNoSlotDrawIsSeen()
+	public void updateBindsBanksideSlotOnceItIsRedrawn()
 	{
 		doReturn(false).when(config).fadeIn();
 		bankOpen();
 		final Widget side = banksideWithdrawal(SLOT);
-		scalingFadeIn.onBanksideSlotDrawn(side, MS);
 		redrawBanksideSlot(side, ITEM);
 
 		scalingFadeIn.update(2 * MS);
@@ -909,18 +840,34 @@ public class InventoryFadeInTest
 	}
 
 	@Test
-	public void banksideSlotTornDownBeforeItsFirstFrameIsDiscarded()
+	public void banksideSlotTornDownOnItsFirstFrameIsDiscarded()
 	{
 		bankOpen();
 		final Widget side = banksideWithdrawal(SLOT);
 		redrawBanksideSlot(side, ITEM);
-		scalingFadeIn.onBanksideSlotDrawn(side, MS);
+		when(bankside.getChild(SLOT)).thenReturn(null);
+
+		scalingFadeIn.update(MS);
+		scalingFadeIn.update(2 * MS);
+
+		verify(side, never()).setOpacity(anyInt());
+		verify(scaleIn, never()).sprite(any());
+	}
+
+	@Test
+	public void banksideSlotTornDownAfterItIsBoundIsDiscardedWithoutTouchingIt()
+	{
+		bankOpen();
+		final Widget side = banksideWithdrawal(SLOT);
+		redrawBanksideSlot(side, ITEM);
+		scalingFadeIn.update(MS);
 		when(bankside.getChild(SLOT)).thenReturn(null);
 
 		scalingFadeIn.update(2 * MS);
+		scalingFadeIn.update(3 * MS);
 
 		verify(scaleIn).remove(SLOT);
-		assertTrue(!scalingFadeIn.isAnimating());
+		verify(side, times(1)).setOpacity(anyInt());
 	}
 
 	@Test
@@ -930,7 +877,7 @@ public class InventoryFadeInTest
 		bankOpen();
 		final Widget side = banksideWithdrawal(SLOT);
 		redrawBanksideSlot(side, ITEM);
-		scalingFadeIn.onBanksideSlotDrawn(side, MS);
+		scalingFadeIn.update(MS);
 		scalingFadeIn.update(2 * MS);
 		assertEquals(255, opacities.get(side).get());
 
@@ -940,7 +887,6 @@ public class InventoryFadeInTest
 
 		assertEquals(0, opacities.get(side).get());
 		verify(scaleIn).remove(SLOT);
-		assertTrue(!scalingFadeIn.isAnimating());
 	}
 
 	@Test

@@ -167,12 +167,6 @@ class InventoryFadeIn
 		}
 	}
 
-	/** Whether any fade is pending or under way. */
-	boolean isAnimating()
-	{
-		return !fades.isEmpty();
-	}
-
 	void restoreAll()
 	{
 		fades.values().forEach(this::restore);
@@ -202,37 +196,6 @@ class InventoryFadeIn
 		}
 
 		if (step(fade, slot, true, stepTime))
-		{
-			fades.remove(slot.getIndex());
-		}
-	}
-
-	/**
-	 * Call when a script has just drawn a slot beside the bank, which is when the client resets its opacity.
-	 * The slot is bound and held invisible at once, rather than at the next frame, but its animation only starts
-	 * at the next update so that everything drawn together starts together. For a slot already under way it only
-	 * reapplies the fade. Scripts that did not draw one of the slots the fades are waiting for change nothing.
-	 */
-	void onBanksideSlotDrawn(Widget slot, long now)
-	{
-		if (slot == null || slot.getParentId() != InterfaceID.Bankside.ITEMS
-			|| !InventorySlots.isActive(client, slot) || slot.isHidden())
-		{
-			return;
-		}
-
-		final Fade fade = fades.get(slot.getIndex());
-		if (fade == null || !matches(fade, slot))
-		{
-			return;
-		}
-
-		if (!fade.begun)
-		{
-			acquire(fade, slot);
-		}
-
-		if (step(fade, slot, true, now))
 		{
 			fades.remove(slot.getIndex());
 		}
