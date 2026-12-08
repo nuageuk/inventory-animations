@@ -29,6 +29,7 @@ import java.lang.reflect.Field;
 import net.runelite.api.Client;
 import net.runelite.api.EquipmentInventorySlot;
 import net.runelite.api.GameState;
+import net.runelite.api.MenuAction;
 import net.runelite.api.MenuEntry;
 import net.runelite.api.Item;
 import net.runelite.api.ItemContainer;
@@ -246,12 +247,24 @@ public class InventoryAnimationsPluginEventsTest
 
 	private void click(String option, int slot, int itemId)
 	{
+		click(option, MenuAction.CC_OP, InterfaceID.Inventory.ITEMS, slot, itemId);
+	}
+
+	private void click(String option, MenuAction action, int widgetId, int slot, int itemId)
+	{
 		final MenuEntry entry = mock(MenuEntry.class);
 		when(entry.getOption()).thenReturn(option);
+		when(entry.getType()).thenReturn(action);
 		when(entry.getParam0()).thenReturn(slot);
-		when(entry.getParam1()).thenReturn(InterfaceID.Inventory.ITEMS);
+		when(entry.getParam1()).thenReturn(widgetId);
 		when(entry.getItemId()).thenReturn(itemId);
 		plugin.onMenuOptionClicked(new MenuOptionClicked(entry));
+	}
+
+	private void assertNotTakenForConsumption()
+	{
+		verify(fadeOut, never()).addEaten(anyInt(), org.mockito.ArgumentMatchers.any(), anyLong());
+		verify(fadeOut, never()).addConsumed(anyInt(), org.mockito.ArgumentMatchers.any(), anyInt(), anyLong());
 	}
 
 	@Test
@@ -322,7 +335,7 @@ public class InventoryAnimationsPluginEventsTest
 		click("Eat", PIE);
 
 		// The click was refused, and the pie is dropped much later
-		when(client.getTickCount()).thenReturn(20);
+		when(client.getTickCount()).thenReturn(13);
 		inventory(EMPTY);
 
 		verify(fadeOut, never()).addEaten(anyInt(), org.mockito.ArgumentMatchers.any(), anyLong());
@@ -408,5 +421,122 @@ public class InventoryAnimationsPluginEventsTest
 		wornSlots(EquipmentInventorySlot.AMULET.getSlotIdx(), 1731);
 
 		verify(fadeIn).expect(eq(InventorySlots.EQUIPMENT_KEY + 2), eq(1731), anyLong());
+	}
+
+	@Test
+	public void theClickMayTakeUpToTwoTicksToShow()
+	{
+		when(client.getTickCount()).thenReturn(10);
+		inventory(new Item(PIE, 1));
+		click("Eat", PIE);
+		when(client.getTickCount()).thenReturn(12);
+		inventory(EMPTY);
+
+		verify(fadeOut).addEaten(eq(ITEM_SLOT), org.mockito.ArgumentMatchers.any(), anyLong());
+	}
+
+	@Test
+	public void droppingAfterARefusedEatClickIsNotEating()
+	{
+		inventory(new Item(PIE, 1));
+		click("Eat", PIE);
+		click("Drop", MenuAction.CC_OP_LOW_PRIORITY, InterfaceID.Inventory.ITEMS, ITEM_SLOT, PIE);
+		inventory(EMPTY);
+
+		assertNotTakenForConsumption();
+		verify(fadeOut).add(eq(ITEM_SLOT), org.mockito.ArgumentMatchers.any(), anyLong());
+	}
+
+	@Test
+	public void depositingAfterARefusedEatClickIsNotEating()
+	{
+		inventory(new Item(PIE, 1));
+		click("Eat", PIE);
+		click("Deposit inventory", MenuAction.CC_OP, InterfaceID.Bankmain.DEPOSITINV, -1, -1);
+		inventory(EMPTY);
+
+		assertNotTakenForConsumption();
+	}
+
+	@Test
+	public void depositingTheSlotAfterARefusedEatClickIsNotEating()
+	{
+		inventory(new Item(PIE, 1));
+		click("Eat", PIE);
+		click("Deposit-1", MenuAction.CC_OP, InterfaceID.Bankside.ITEMS, ITEM_SLOT, PIE);
+		inventory(EMPTY);
+
+		assertNotTakenForConsumption();
+	}
+
+	@Test
+	public void anEntryAddedByAPluginIsNotAnEatClick()
+	{
+		inventory(new Item(PIE, 1));
+		click("Eat", MenuAction.RUNELITE, InterfaceID.Inventory.ITEMS, ITEM_SLOT, PIE);
+		inventory(EMPTY);
+
+		assertNotTakenForConsumption();
+	}
+
+	@Test
+	public void walkingOrAttackingAfterTheClickDoesNotCancelIt()
+	{
+		inventory(new Item(PIE, 1));
+		click("Eat", PIE);
+		click("Walk here", MenuAction.WALK, 0, 0, -1);
+		inventory(EMPTY);
+
+		verify(fadeOut).addEaten(eq(ITEM_SLOT), org.mockito.ArgumentMatchers.any(), anyLong());
+	}
+
+	@Test
+	public void movingTheClickedItemAwayIsNotEating()
+	{
+		inventory(new Item(PIE, 1));
+		click("Eat", PIE);
+		// The pie is shuffled into another slot instead
+		final Item[] items = new Item[28];
+		java.util.Arrays.fill(items, EMPTY);
+		items[ITEM_SLOT + 3] = new Item(PIE, 1);
+		change(InventoryID.INV, items);
+
+		assertNotTakenForConsumption();
+		verify(fadeOut, never()).add(anyInt(), org.mockito.ArgumentMatchers.any(), anyLong());
+	}
+
+	@Test
+	public void aStackShrinkingWhenEatenOnlyPulsesAndSpendsTheClick()
+	{
+		inventory(new Item(PIE, 3));
+		click("Eat", PIE);
+		inventory(new Item(PIE, 2));
+		inventory(EMPTY);
+
+		assertNotTakenForConsumption();
+		verify(fadeIn).pulse(eq(ITEM_SLOT), org.mockito.ArgumentMatchers.any(), eq(false), anyLong());
+	}
+
+	@Test
+	public void loggingOutForgetsAPendingClick()
+	{
+		inventory(new Item(PIE, 1));
+		click("Eat", PIE);
+		plugin.onGameStateChanged(gameState(GameState.HOPPING));
+		inventory(new Item(PIE, 1));
+		inventory(EMPTY);
+
+		assertNotTakenForConsumption();
+	}
+
+	@Test
+	public void eachRapidDoseClickIsMatchedToItsOwnChange()
+	{
+		inventory(new Item(DOSE_4, 1));
+		click("Drink", DOSE_4);
+		click("Drink", DOSE_4);
+		inventory(new Item(DOSE_3, 1));
+
+		verify(fadeOut, org.mockito.Mockito.times(1)).addConsumed(eq(ITEM_SLOT), org.mockito.ArgumentMatchers.any(), eq(DOSE_3), anyLong());
 	}
 }

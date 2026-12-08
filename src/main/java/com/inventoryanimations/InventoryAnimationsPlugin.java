@@ -32,6 +32,7 @@ import javax.inject.Inject;
 import net.runelite.api.Client;
 import net.runelite.api.GameState;
 import net.runelite.api.Item;
+import net.runelite.api.MenuAction;
 import net.runelite.api.ItemContainer;
 import net.runelite.api.ScriptID;
 import net.runelite.api.events.BeforeRender;
@@ -41,6 +42,7 @@ import net.runelite.api.events.MenuOptionClicked;
 import net.runelite.api.events.ScriptPostFired;
 import net.runelite.api.events.WidgetClosed;
 import net.runelite.api.events.WidgetLoaded;
+import net.runelite.api.widgets.WidgetUtil;
 import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.gameval.InventoryID;
 import net.runelite.client.callback.ClientThread;
@@ -76,8 +78,8 @@ public class InventoryAnimationsPlugin extends Plugin
 	@Inject
 	private InventoryScaleInOverlay scaleIn;
 
-	/** How many game ticks an eat or drink click may take to show in the inventory. */
-	private static final int CONSUMPTION_TICKS = 3;
+	/** How many game ticks an eat or drink click may take to show in the inventory, which is normally the next one. */
+	private static final int CONSUMPTION_TICKS = 2;
 
 	private static class Consumption
 	{
@@ -159,10 +161,30 @@ public class InventoryAnimationsPlugin extends Plugin
 	@Subscribe
 	public void onMenuOptionClicked(MenuOptionClicked event)
 	{
-		// A click is only a request, which the server may refuse, so it is not acted on until the slot changes
-		if (event.getParam1() == InterfaceID.Inventory.ITEMS && ("Eat".equals(event.getMenuOption()) || "Drink".equals(event.getMenuOption())))
+		// A click is only a request, which the server may refuse, so it is not acted on until the slot changes.
+		// Anything else done to that slot since, or anywhere in the bank, means a later change may not be the click's doing
+		final int widget = event.getParam1();
+		final int group = WidgetUtil.componentToInterface(widget);
+		if (group == InterfaceID.BANKMAIN || group == InterfaceID.BANKSIDE && widget != InterfaceID.Bankside.ITEMS)
 		{
-			consumptions.put(event.getParam0(), new Consumption(event.getItemId(), client.getTickCount(), "Eat".equals(event.getMenuOption())));
+			consumptions.clear();
+		}
+		else if (widget == InterfaceID.Bankside.ITEMS)
+		{
+			consumptions.remove(event.getParam0());
+		}
+		else if (widget == InterfaceID.Inventory.ITEMS)
+		{
+			final String option = event.getMenuOption();
+			final boolean eat = "Eat".equals(option);
+			if (event.getMenuAction() == MenuAction.CC_OP && (eat || "Drink".equals(option)))
+			{
+				consumptions.put(event.getParam0(), new Consumption(event.getItemId(), client.getTickCount(), eat));
+			}
+			else
+			{
+				consumptions.remove(event.getParam0());
+			}
 		}
 	}
 
