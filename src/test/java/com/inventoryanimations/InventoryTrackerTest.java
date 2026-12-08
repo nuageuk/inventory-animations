@@ -318,4 +318,67 @@ public class InventoryTrackerTest
 		final InventoryTracker.Changes changes = tracker.update(inventory(HALF_PIE, 1, 7, 1, -1, 0), claims);
 		assertEquals(Arrays.asList(0, 1), changes.appeared);
 	}
+
+	@Test
+	public void twoReplacedSlotsThatSwapTheirItemsAreMoves()
+	{
+		tracker.update(inventory(PIE, 1, HALF_PIE, 1, -1, 0));
+		final java.util.Map<Integer, Integer> claims = new java.util.HashMap<>();
+		claims.put(0, PIE);
+		claims.put(1, HALF_PIE);
+		final InventoryTracker.Changes changes = tracker.update(inventory(HALF_PIE, 1, PIE, 1, -1, 0), claims);
+		assertTrue(changes.appeared.isEmpty());
+		assertTrue(changes.removed.isEmpty());
+	}
+
+	private static final int GRIMY_HERB = 199;
+	private static final int CLEAN_HERB = 249;
+	private static final int LEATHER = 1741;
+	private static final int GLOVES = 1059;
+	private static final int LOGS = 1511;
+	private static final int NOTED_LOGS = 1512;
+
+	@Test
+	public void cleaningOneHerbOfSeveralAppearsAsTheCleanHerbOnly()
+	{
+		tracker.update(inventory(GRIMY_HERB, 1, GRIMY_HERB, 1, -1, 0));
+		final InventoryTracker.Changes changes = tracker.update(inventory(CLEAN_HERB, 1, GRIMY_HERB, 1, -1, 0));
+		assertEquals(Arrays.asList(0), changes.appeared);
+		assertTrue(changes.removed.isEmpty());
+	}
+
+	@Test
+	public void craftingSomethingThatAlreadyExistsElsewhereStillAppears()
+	{
+		tracker.update(inventory(LEATHER, 1, GLOVES, 1, -1, 0));
+		final InventoryTracker.Changes changes = tracker.update(inventory(GLOVES, 1, GLOVES, 1, -1, 0));
+		assertEquals(Arrays.asList(0), changes.appeared);
+		assertTrue(changes.removed.isEmpty());
+	}
+
+	@Test
+	public void unnotingAStackIsAReplacementNotAMove()
+	{
+		tracker.update(inventory(NOTED_LOGS, 5, -1, 0));
+		final InventoryTracker.Changes changes = tracker.update(inventory(LOGS, 1, LOGS, 1));
+		assertEquals(Arrays.asList(0, 1), changes.appeared);
+	}
+
+	@Test
+	public void splittingAStackKeepsTheRemainderAndAddsTheSplitPart()
+	{
+		tracker.update(inventory(COINS, 100, -1, 0));
+		final InventoryTracker.Changes changes = tracker.update(inventory(COINS, 40, COINS, 60));
+		assertEquals(Arrays.asList(0), changes.decreased);
+		assertEquals(Arrays.asList(1), changes.appeared);
+	}
+
+	@Test
+	public void movingAStackWhileItsQuantityChangesIsConservativelyARemovalAndAnAppearance()
+	{
+		tracker.update(inventory(COINS, 100, -1, 0));
+		final InventoryTracker.Changes changes = tracker.update(inventory(-1, 0, COINS, 90));
+		assertEquals(Arrays.asList(1), changes.appeared);
+		assertEquals(Arrays.asList(0), new ArrayList<>(changes.removed.keySet()));
+	}
 }

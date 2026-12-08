@@ -566,4 +566,62 @@ public class SimultaneousConsumptionTest
 		assertTouched(1);
 		assertNative(frame(2000), 0, 1);
 	}
+
+	@Test
+	public void everyCombinationOfSettingsKeepsEatingAndDrinkingIndependentAndEndsNative() throws Exception
+	{
+		for (int mask = 0; mask < 1 << 9; mask++)
+		{
+			final boolean fadeIn = (mask & 1) != 0;
+			final boolean scaleIn = (mask & 2) != 0;
+			final boolean fadeOutOn = (mask & 4) != 0;
+			final boolean food = (mask & 8) != 0;
+			final boolean potions = (mask & 16) != 0;
+			final boolean pulses = (mask & 32) != 0;
+			final boolean banking = (mask & 64) != 0;
+			final boolean drain = (mask & 128) != 0;
+			final boolean changeMidway = (mask & 256) != 0;
+			doReturn(fadeIn).when(config).fadeIn();
+			doReturn(scaleIn).when(config).scaleIn();
+			doReturn(fadeOutOn).when(config).fadeOut();
+			doReturn(food).when(config).animateFood();
+			doReturn(potions).when(config).animatePotions();
+			doReturn(pulses).when(config).pulseUp();
+			doReturn(pulses).when(config).pulseDown();
+			doReturn(banking).when(config).animateWhileBanking();
+			doReturn(drain ? DrinkingStyle.DRAIN : DrinkingStyle.CROSSFADE).when(config).drinkingStyle();
+			final String where = "settings " + mask;
+
+			have(PIE, DOSE_4, SHARK);
+			click("Eat", 0, PIE);
+			click("Drink", 1, DOSE_4);
+			tick++;
+			update(HALF_PIE, DOSE_3, SHARK);
+
+			// Eating and drinking follow only their own settings, not the generic fades
+			if (food)
+			{
+				assertEquals(where + " food", 255, slots[0].opacity.get());
+				assertTrue(where + " food drawn", centre(frame(70), 0) != 0);
+			}
+			if (potions)
+			{
+				assertEquals(where + " potion", 255, slots[1].opacity.get());
+			}
+			assertEquals(where + " the shark is untouched", 0, slots[2].opacity.get());
+			if (changeMidway)
+			{
+				doReturn(false).when(config).animateFood();
+				doReturn(false).when(config).animatePotions();
+				doReturn(false).when(config).fadeIn();
+				doReturn(false).when(config).scaleIn();
+				frame(30);
+			}
+
+			assertNative(frame(5000), 0, 1, 2);
+			update(HALF_PIE, DOSE_3, SHARK, CAKE);
+			update(HALF_PIE, DOSE_3, SHARK);
+			assertNative(frame(5000), 0, 1, 2, 3);
+		}
+	}
 }
