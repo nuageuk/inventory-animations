@@ -17,9 +17,9 @@ All timings, easing, intensities and each effect's on/off switch are in the plug
 
 | Interface | Inventory | Equipment |
 | --- | --- | --- |
-| Inventory and Worn Equipment tabs | Yes | Yes |
-| Bank (inventory beside the bank, and the bank's worn equipment) | Yes | Yes |
-| Equipment Stats screen | Not yet verified | Not yet verified |
+| Inventory and Worn Equipment tabs | Yes | Implemented, awaiting in-game testing |
+| Bank (inventory beside the bank, and the bank's worn equipment) | Yes | Implemented, awaiting in-game testing |
+| Equipment Stats screen | Not applicable | Implemented, layout unverified |
 
 The bank's own item grid is never animated. Animations beside the bank can be turned off with *Animate while banking*.
 
