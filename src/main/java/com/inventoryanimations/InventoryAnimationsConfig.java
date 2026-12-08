@@ -114,7 +114,7 @@ public interface InventoryAnimationsConfig extends Config
 	@ConfigItem(
 		keyName = "easing",
 		name = "Easing",
-		description = "How the fade and scale animations accelerate over their duration",
+		description = "How fades, scales and pulses accelerate over their duration. Equipment replacements, eating and drinking have their own easing",
 		position = 2
 	)
 	default Easing easing()
@@ -454,7 +454,7 @@ public interface InventoryAnimationsConfig extends Config
 	@ConfigItem(
 		keyName = "animateEquipment",
 		name = "Enabled",
-		description = "Animate items being worn and removed, in the worn equipment, equipment stats and bank equipment views",
+		description = "Animate worn items appearing, leaving, changing and stacking, in the worn equipment, equipment stats and bank equipment views",
 		section = EQUIPMENT_SECTION,
 		position = 0
 	)

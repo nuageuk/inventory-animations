@@ -232,7 +232,11 @@ public class AnimationLifecycleTest
 	/** Draws both overlays the given number of milliseconds ahead of the present, as the client does each frame. */
 	private BufferedImage frame(long aheadMs) throws Exception
 	{
-		final long now = System.nanoTime() + aheadMs * MS;
+		return frameAt(System.nanoTime() + aheadMs * MS);
+	}
+
+	private BufferedImage frameAt(long now) throws Exception
+	{
 		fadeIn().update(now);
 		final BufferedImage canvas = new BufferedImage(300, 120, BufferedImage.TYPE_INT_ARGB);
 		fadeOut.render(canvas.createGraphics(), now);
@@ -442,6 +446,76 @@ public class AnimationLifecycleTest
 		for (Rectangle bounds : new Rectangle[]{SWORD_SLOT_BOUNDS, PIE_SLOT_BOUNDS, WEAPON_BOUNDS})
 		{
 			assertEquals(0, pixel(canvas, bounds));
+		}
+	}
+
+	/**
+	 * Changes, clicks, drags, rebuilt and hidden widgets, the bank opening and settings flipping, at frame gaps from 16 ms to a stall,
+	 * on several seeds. However the run goes, nothing may be left invisible, and nothing may be left drawn.
+	 */
+	@Test
+	public void randomisedLifecyclesAlwaysSettleNativeWhateverHappensToTheWidgetsAndSettings() throws Exception
+	{
+		final int[] ids = {EMPTY_ID, SWORD, OTHER_SWORD, PIE};
+		final long[] gaps = {16, 20, 33, 66, 66, 150, 400};
+		final Widget layer = client.getWidget(InterfaceID.Wornitems.SLOT3);
+		for (long seed = 1; seed <= 25; seed++)
+		{
+			final java.util.Random random = new java.util.Random(seed);
+			long now = System.nanoTime() + 10_000 * MS * seed;
+			for (int step = 0; step < 600; step++)
+			{
+				switch (random.nextInt(12))
+				{
+					case 0:
+					case 1:
+						inventoryChanges(ids[random.nextInt(ids.length)], ids[random.nextInt(ids.length)]);
+						break;
+					case 2:
+						wornChanges(ids[random.nextInt(ids.length)]);
+						break;
+					case 3:
+						click(random.nextBoolean() ? "Eat" : "Drink", random.nextBoolean() ? SWORD_SLOT : PIE_SLOT, ids[1 + random.nextInt(3)]);
+						break;
+					case 4:
+						// The interface is closed, or its widgets are rebuilt, or it comes back
+						when(client.getWidget(InterfaceID.Wornitems.SLOT3)).thenReturn(random.nextBoolean() ? null : layer);
+						break;
+					case 5:
+						when(client.isDraggingWidget()).thenReturn(random.nextBoolean());
+						when(client.getDraggedWidget()).thenReturn(random.nextBoolean() ? sword.widget : weapon.widget);
+						break;
+					case 6:
+						final WidgetLoaded loaded = new WidgetLoaded();
+						loaded.setGroupId(InterfaceID.BANKSIDE);
+						plugin.onWidgetLoaded(loaded);
+						break;
+					case 7:
+						doReturn(random.nextBoolean()).when(config).fadeIn();
+						doReturn(random.nextBoolean()).when(config).scaleIn();
+						doReturn(random.nextBoolean()).when(config).fadeOut();
+						doReturn(random.nextBoolean()).when(config).animateEquipment();
+						doReturn(random.nextBoolean()).when(config).animatePotions();
+						doReturn(random.nextBoolean() ? DrinkingStyle.DRAIN : DrinkingStyle.CROSSFADE).when(config).drinkingStyle();
+						break;
+					default:
+						now += gaps[random.nextInt(gaps.length)] * MS;
+						frameAt(now);
+				}
+			}
+
+			// Put everything back, and let whatever is left run out
+			when(client.getWidget(InterfaceID.Wornitems.SLOT3)).thenReturn(layer);
+			when(client.isDraggingWidget()).thenReturn(false);
+			frameAt(now + 5_000 * MS);
+			final BufferedImage canvas = frameAt(now + 5_100 * MS);
+			assertEquals("seed " + seed, 0, weapon.opacity.get());
+			assertEquals("seed " + seed, 0, sword.opacity.get());
+			assertEquals("seed " + seed, 0, pie.opacity.get());
+			for (Rectangle bounds : new Rectangle[]{SWORD_SLOT_BOUNDS, PIE_SLOT_BOUNDS, WEAPON_BOUNDS})
+			{
+				assertEquals("seed " + seed, 0, pixel(canvas, bounds));
+			}
 		}
 	}
 
