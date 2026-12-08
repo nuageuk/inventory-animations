@@ -43,6 +43,8 @@ class InventoryTracker
 	{
 		/** Slots whose item id or quantity differs from the previous snapshot. */
 		final List<Integer> changed = new ArrayList<>();
+		/** What each changed slot held before, if it was not empty. */
+		final Map<Integer, Item> before = new LinkedHashMap<>();
 		/** Slots that now hold an item which did not previously exist elsewhere in the inventory. */
 		final List<Integer> appeared = new ArrayList<>();
 		/** Slots that are now empty, with the item that was removed from each. Moves and replacements are excluded. */
@@ -100,6 +102,10 @@ class InventoryTracker
 			}
 
 			changes.changed.add(slot);
+			if (oldId != EMPTY)
+			{
+				changes.before.put(slot, new Item(oldId, oldQuantity));
+			}
 			if (oldId == newIds[slot])
 			{
 				(newQuantities[slot] > oldQuantity ? changes.increased : changes.decreased).add(slot);
@@ -135,7 +141,7 @@ class InventoryTracker
 		{
 			if (newIds[slot] == EMPTY)
 			{
-				changes.removed.put(slot, new Item(ids[slot], quantities[slot]));
+				changes.removed.put(slot, changes.before.get(slot));
 			}
 		}
 	}

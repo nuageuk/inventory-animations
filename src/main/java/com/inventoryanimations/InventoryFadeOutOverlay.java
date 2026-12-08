@@ -28,6 +28,8 @@ package com.inventoryanimations;
 import java.awt.Dimension;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
+import java.awt.geom.Area;
+import java.awt.geom.Ellipse2D;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Map;
@@ -62,12 +64,20 @@ class InventoryFadeOutOverlay extends Overlay
 		private final float startAlpha;
 		private final long scaleDuration;
 		private final float endScale;
+		/** The item that takes the slot over while the ghost is drawn over it, or EMPTY if the slot is left empty. */
+		private final int successor;
+		/** Whether bites are taken out of the ghost, as of food being eaten. */
+		private final boolean bitten;
 		/** How long the ghost lasts, which is as long as its longest effect. */
 		private final long duration;
 		private long start;
+		private int bites;
+		private Area mask;
 
-		private Ghost(Item item, long registered, long fadeDuration, float startAlpha, long scaleDuration, float endScale)
+		private Ghost(Item item, long registered, long fadeDuration, float startAlpha, long scaleDuration, float endScale, int successor, boolean bitten)
 		{
+			this.successor = successor;
+			this.bitten = bitten;
 			this.item = item;
 			this.registered = registered;
 			this.fadeDuration = fadeDuration;
@@ -77,6 +87,10 @@ class InventoryFadeOutOverlay extends Overlay
 			this.duration = Math.max(fadeDuration, scaleDuration);
 		}
 	}
+
+	private static final int EMPTY = -1;
+	/** Where each bite is taken from, as the centre and radius of a circle in fractions of the slot's width and height. */
+	private static final float[][] BITES = {{0.8f, 0.2f, 0.28f}, {0.15f, 0.4f, 0.26f}, {0.6f, 0.85f, 0.3f}};
 
 	private final Client client;
 	private final ItemManager itemManager;
@@ -107,7 +121,21 @@ class InventoryFadeOutOverlay extends Overlay
 			fade ? TimeUnit.MILLISECONDS.toNanos(config.fadeOutDuration()) : 0,
 			config.fadeOutVisibility() / 100f,
 			scale ? TimeUnit.MILLISECONDS.toNanos(config.scaleOutDuration()) : 0,
-			config.scaleOutEnd() / 100f));
+			config.scaleOutEnd() / 100f, EMPTY, false));
+	}
+
+	/** Registers a ghost of food that was eaten, which has bites taken out of it as it fades. */
+	void addEaten(int slot, Item item, long now)
+	{
+		ghosts.put(slot, new Ghost(item, now, 2 * TimeUnit.MILLISECONDS.toNanos(config.fadeOutDuration()),
+			config.fadeOutVisibility() / 100f, 0, 1f, EMPTY, true));
+	}
+
+	/** Registers a ghost of an item that was consumed in part, which fades out over the item that takes its place. */
+	void addConsumed(int slot, Item item, int successor, long now)
+	{
+		ghosts.put(slot, new Ghost(item, now, TimeUnit.MILLISECONDS.toNanos(config.fadeOutDuration()),
+			config.fadeOutVisibility() / 100f, 0, 1f, successor, false));
 	}
 
 	void cancel(int slot)
@@ -145,9 +173,9 @@ class InventoryFadeOutOverlay extends Overlay
 				continue;
 			}
 
-			if (!InventorySlots.isEmpty(slot))
+			if (!isReplaced(ghost, slot))
 			{
-				// The slot has not been redrawn as empty yet, so the item is still drawn natively
+				// The slot has not been redrawn yet, so the item is still drawn natively
 				continue;
 			}
 
@@ -166,16 +194,41 @@ class InventoryFadeOutOverlay extends Overlay
 			return now - ghost.registered <= InventorySlots.REDRAW_TIMEOUT_NANOS;
 		}
 
-		// A slot that is no longer empty has received something new
-		return InventorySlots.isEmpty(slot) && now - ghost.start < ghost.duration;
+		// A slot that holds something other than what was expected has received something new
+		return isReplaced(ghost, slot) && now - ghost.start < ghost.duration;
+	}
+
+	private static boolean isReplaced(Ghost ghost, Widget slot)
+	{
+		return ghost.successor == EMPTY ? InventorySlots.isEmpty(slot) : slot.getItemId() == ghost.successor && !slot.isHidden();
 	}
 
 	private void draw(Graphics2D graphics, Ghost ghost, Rectangle bounds, long elapsed)
 	{
 		final Easing easing = config.easing();
-		final float alpha = ghost.fadeDuration == 0 ? 1f : ghost.startAlpha * (1f - easing.apply(elapsed / (float) ghost.fadeDuration));
+		// Food stays whole while it is bitten, and only fades once most of it has gone
+		final float progress = ghost.bitten ? Math.max(0f, 2f * elapsed / ghost.fadeDuration - 1f) : elapsed / (float) ghost.fadeDuration;
+		final float alpha = ghost.fadeDuration == 0 ? 1f : ghost.startAlpha * (1f - easing.apply(progress));
 		final float scale = ghost.scaleDuration == 0 ? 1f : 1f - (1f - ghost.endScale) * easing.apply(elapsed / (float) ghost.scaleDuration);
 		SlotSprite.draw(graphics, itemManager.getImage(ghost.item.getId(), ghost.item.getQuantity(), ghost.item.getQuantity() > 1),
-			bounds, scale, alpha);
+			bounds, scale, alpha, ghost.bitten ? mask(ghost, bounds, elapsed) : null);
+	}
+
+	/** The shape left of the sprite, which loses another bite for each quarter of the time its bites take. */
+	private static Area mask(Ghost ghost, Rectangle bounds, long elapsed)
+	{
+		final int bites = Math.min(BITES.length, (int) (4 * elapsed / ghost.duration));
+		if (ghost.mask == null || bites != ghost.bites)
+		{
+			ghost.bites = bites;
+			ghost.mask = new Area(new Rectangle(bounds.width, bounds.height));
+			for (int i = 0; i < bites; i++)
+			{
+				final float[] bite = BITES[i];
+				final float radius = bite[2] * bounds.width;
+				ghost.mask.subtract(new Area(new Ellipse2D.Float(bite[0] * bounds.width - radius, bite[1] * bounds.height - radius, 2 * radius, 2 * radius)));
+			}
+		}
+		return ghost.mask;
 	}
 }

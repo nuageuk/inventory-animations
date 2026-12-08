@@ -28,6 +28,7 @@ package com.inventoryanimations;
 import java.awt.AlphaComposite;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
+import java.awt.Shape;
 import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
 
@@ -44,6 +45,12 @@ final class SlotSprite
 	 */
 	static void draw(Graphics2D graphics, BufferedImage image, Rectangle bounds, float scale, float alpha)
 	{
+		draw(graphics, image, bounds, scale, alpha, null);
+	}
+
+	/** As above, but only inside the mask, which is in coordinates relative to the top left of the bounds. */
+	static void draw(Graphics2D graphics, BufferedImage image, Rectangle bounds, float scale, float alpha, Shape mask)
+	{
 		final int width = Math.round(image.getWidth() * scale);
 		final int height = Math.round(image.getHeight() * scale);
 		final Graphics2D copy = (Graphics2D) graphics.create();
@@ -51,6 +58,12 @@ final class SlotSprite
 		{
 			copy.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
 			copy.setComposite(AlphaComposite.SrcOver.derive(alpha));
+			if (mask != null)
+			{
+				copy.translate(bounds.x, bounds.y);
+				copy.clip(mask);
+				copy.translate(-bounds.x, -bounds.y);
+			}
 			copy.drawImage(image, bounds.x + (bounds.width - width) / 2, bounds.y + (bounds.height - height) / 2, width, height, null);
 		}
 		finally

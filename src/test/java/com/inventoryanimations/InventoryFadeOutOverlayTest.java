@@ -498,4 +498,80 @@ public class InventoryFadeOutOverlayTest
 
 		verify(itemManager).getImage(995, 250, true);
 	}
+
+	private static final int RED = 0xFFFF0000;
+	private static final int HALF_PIE = 2333;
+
+	/** Draws the ghost onto a fresh canvas at the given time. */
+	private BufferedImage canvasAt(long now)
+	{
+		final BufferedImage canvas = new BufferedImage(300, 120, BufferedImage.TYPE_INT_ARGB);
+		overlay.render(canvas.createGraphics(), now);
+		return canvas;
+	}
+
+	@Test
+	public void crossfadeGhostWaitsForTheSuccessorToBeShown()
+	{
+		when(itemManager.getImage(anyInt(), anyInt(), anyBoolean())).thenReturn(solid(RED));
+		when(slot.isHidden()).thenReturn(false);
+		when(slot.getItemId()).thenReturn(SHARK.getId());
+		overlay.addConsumed(SLOT, SHARK, HALF_PIE, T0);
+
+		// The slot still shows the item that was consumed, which is drawn natively
+		assertEquals(0, canvasAt(T0).getRGB(58, 76));
+
+		when(slot.getItemId()).thenReturn(HALF_PIE);
+		assertEquals(RED, canvasAt(T0 + MS).getRGB(58, 76));
+		assertEquals(0, canvasAt(T0 + MS + DURATION_NANOS).getRGB(58, 76));
+	}
+
+	@Test
+	public void crossfadeGhostIsDroppedWhenSomethingElseTakesTheSlot()
+	{
+		when(itemManager.getImage(anyInt(), anyInt(), anyBoolean())).thenReturn(solid(RED));
+		when(slot.isHidden()).thenReturn(false);
+		when(slot.getItemId()).thenReturn(HALF_PIE);
+		overlay.addConsumed(SLOT, SHARK, HALF_PIE, T0);
+		assertEquals(RED, canvasAt(T0).getRGB(58, 76));
+
+		when(slot.getItemId()).thenReturn(379);
+
+		assertEquals(0, canvasAt(T0 + MS).getRGB(58, 76));
+		assertEquals(0, canvasAt(T0 + 2 * MS).getRGB(58, 76));
+	}
+
+	@Test
+	public void eatenGhostLosesBitesProgressivelyThenFades()
+	{
+		doReturn(Easing.LINEAR).when(config).easing();
+		when(itemManager.getImage(anyInt(), anyInt(), anyBoolean())).thenReturn(solid(RED));
+		overlay.addEaten(SLOT, SHARK, T0);
+		final long duration = 2 * DURATION_NANOS;
+		// The first bite is out of the upper right corner of the slot, and the sprite is whole before it
+		final int bitten = canvasAt(T0).getRGB(40 + 29, 60 + 6);
+		assertEquals(RED, bitten);
+		assertEquals(0, canvasAt(T0 + duration / 4 + MS).getRGB(40 + 29, 60 + 6));
+		assertEquals(RED, canvasAt(T0 + duration / 4 + 2 * MS).getRGB(40 + 18, 60 + 16));
+		// The second bite takes the left, and the third the bottom
+		assertEquals(0, canvasAt(T0 + duration / 2 + MS).getRGB(40 + 5, 60 + 13));
+		assertEquals(0, canvasAt(T0 + duration * 3 / 4 + MS).getRGB(40 + 21, 60 + 27));
+	}
+
+	@Test
+	public void eatenGhostStaysWholeWhileBitingAndEndsInvisible()
+	{
+		doReturn(Easing.LINEAR).when(config).easing();
+		when(itemManager.getImage(anyInt(), anyInt(), anyBoolean())).thenReturn(solid(RED));
+		overlay.addEaten(SLOT, SHARK, T0);
+		final long duration = 2 * DURATION_NANOS;
+
+		canvasAt(T0);
+		// Fully opaque until half way, as the bites are being taken
+		assertEquals(0xFF, canvasAt(T0 + duration / 2 - MS).getRGB(40 + 18, 60 + 16) >>> 24);
+		assertTrue((canvasAt(T0 + duration * 3 / 4).getRGB(40 + 18, 60 + 16) >>> 24) < 0xFF);
+		canvasAt(T0 + duration);
+		// The ghost has expired, so it draws nothing more
+		assertEquals(0, canvasAt(T0 + duration + MS).getRGB(40 + 18, 60 + 16));
+	}
 }
