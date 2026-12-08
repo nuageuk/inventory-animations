@@ -113,6 +113,7 @@ public class InventoryFadeInTest
 	@Before
 	public void setUp()
 	{
+		PluginHarness.pinDurations(config);
 		doReturn(Easing.LINEAR).when(config).easing();
 		doReturn(Easing.LINEAR).when(config).drinkingEasing();
 		when(client.getWidget(InterfaceID.Inventory.ITEMS)).thenReturn(items);

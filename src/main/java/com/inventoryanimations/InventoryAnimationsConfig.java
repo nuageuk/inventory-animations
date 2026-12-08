@@ -145,7 +145,7 @@ public interface InventoryAnimationsConfig extends Config
 	)
 	default int fadeInDuration()
 	{
-		return 150;
+		return 100;
 	}
 
 	@Range(max = 100)
@@ -185,7 +185,7 @@ public interface InventoryAnimationsConfig extends Config
 	)
 	default int fadeOutDuration()
 	{
-		return 150;
+		return 100;
 	}
 
 	@Range(max = 100)
@@ -225,7 +225,7 @@ public interface InventoryAnimationsConfig extends Config
 	)
 	default int scaleInDuration()
 	{
-		return 150;
+		return 100;
 	}
 
 	@Range(min = 10, max = 100)
@@ -265,7 +265,7 @@ public interface InventoryAnimationsConfig extends Config
 	)
 	default int scaleOutDuration()
 	{
-		return 150;
+		return 100;
 	}
 
 	@Range(min = 10, max = 100)
@@ -305,7 +305,7 @@ public interface InventoryAnimationsConfig extends Config
 	)
 	default int pulseUpDuration()
 	{
-		return 150;
+		return 100;
 	}
 
 	// Inventory slots are 36x32 pixels on a 42x36 grid, so this stays clear of neighbouring items
@@ -346,7 +346,7 @@ public interface InventoryAnimationsConfig extends Config
 	)
 	default int pulseDownDuration()
 	{
-		return 150;
+		return 100;
 	}
 
 	@Range(min = 50, max = 100)
@@ -386,7 +386,7 @@ public interface InventoryAnimationsConfig extends Config
 	)
 	default int eatingDuration()
 	{
-		return 150;
+		return 100;
 	}
 
 	@ConfigItem(
@@ -436,7 +436,7 @@ public interface InventoryAnimationsConfig extends Config
 	)
 	default int drinkingDuration()
 	{
-		return 150;
+		return 400;
 	}
 
 	@ConfigItem(
@@ -474,7 +474,7 @@ public interface InventoryAnimationsConfig extends Config
 	)
 	default int equipmentDuration()
 	{
-		return 150;
+		return 100;
 	}
 
 	@ConfigItem(

@@ -61,7 +61,7 @@ public class InventoryAnimationsConfigTest
 	public void defaultsToFadingInFromInvisible()
 	{
 		assertTrue(config.fadeIn());
-		assertEquals(150, config.fadeInDuration());
+		assertEquals(100, config.fadeInDuration());
 		assertEquals(0, config.fadeInVisibility());
 	}
 
@@ -69,7 +69,7 @@ public class InventoryAnimationsConfigTest
 	public void defaultsToFadingOutFromFullyVisible()
 	{
 		assertTrue(config.fadeOut());
-		assertEquals(150, config.fadeOutDuration());
+		assertEquals(100, config.fadeOutDuration());
 		assertEquals(100, config.fadeOutVisibility());
 	}
 
@@ -77,7 +77,7 @@ public class InventoryAnimationsConfigTest
 	public void defaultsToScalingInFromSixtyFivePercent()
 	{
 		assertTrue(config.scaleIn());
-		assertEquals(150, config.scaleInDuration());
+		assertEquals(100, config.scaleInDuration());
 		assertEquals(65, config.scaleInStart());
 	}
 
@@ -85,7 +85,7 @@ public class InventoryAnimationsConfigTest
 	public void defaultsToPulsingGrowingStacksTowardsOneHundredFifteenPercent()
 	{
 		assertTrue(config.pulseUp());
-		assertEquals(150, config.pulseUpDuration());
+		assertEquals(100, config.pulseUpDuration());
 		assertEquals(115, config.pulseUpScale());
 	}
 
@@ -93,7 +93,7 @@ public class InventoryAnimationsConfigTest
 	public void defaultsToPulsingShrinkingStacksTowardsEightyFivePercent()
 	{
 		assertTrue(config.pulseDown());
-		assertEquals(150, config.pulseDownDuration());
+		assertEquals(100, config.pulseDownDuration());
 		assertEquals(85, config.pulseDownScale());
 	}
 
@@ -101,7 +101,7 @@ public class InventoryAnimationsConfigTest
 	public void defaultsToScalingOutToSixtyFivePercent()
 	{
 		assertTrue(config.scaleOut());
-		assertEquals(150, config.scaleOutDuration());
+		assertEquals(100, config.scaleOutDuration());
 		assertEquals(65, config.scaleOutEnd());
 	}
 
@@ -145,11 +145,11 @@ public class InventoryAnimationsConfigTest
 		assertEquals(DrinkingStyle.DRAIN, config.drinkingStyle());
 		assertEquals("Drain", DrinkingStyle.DRAIN.toString());
 		assertEquals("Crossfade", DrinkingStyle.CROSSFADE.toString());
-		assertEquals(150, config.equipmentDuration());
+		assertEquals(100, config.equipmentDuration());
 		assertEquals(Easing.EASE_IN_OUT_CUBIC, config.equipmentEasing());
 		assertEquals(InventoryAnimationsConfig.EQUIPMENT_SECTION, InventoryAnimationsConfig.class.getMethod("animateEquipment").getAnnotation(ConfigItem.class).section());
-		assertEquals(150, config.eatingDuration());
-		assertEquals(150, config.drinkingDuration());
+		assertEquals(100, config.eatingDuration());
+		assertEquals(400, config.drinkingDuration());
 		assertEquals(Easing.EASE_IN_OUT_CUBIC, config.eatingEasing());
 		assertEquals(Easing.EASE_IN_OUT_CUBIC, config.drinkingEasing());
 		for (String name : new String[]{"eatingDuration", "drinkingDuration", "equipmentDuration"})
