@@ -249,8 +249,12 @@ class InventoryFadeIn
 			final Widget slot = InventorySlots.widget(client, entry.getKey());
 			if (slot == null)
 			{
-				// The widgets have been torn down, so there is nothing left to restore
-				if (fade.sprite != null)
+				// Torn down inventory widgets are left alone, but equipment ones are only hidden and may be shown again
+				if (isEquipment(fade))
+				{
+					restore(fade);
+				}
+				else if (fade.sprite != null)
 				{
 					scaleIn.remove(entry.getKey());
 				}

@@ -1329,4 +1329,78 @@ public class InventoryFadeInTest
 
 		verify(slot, never()).setOpacity(0);
 	}
+
+	private static final int WEAPON_KEY = InventorySlots.EQUIPMENT_KEY + 3;
+
+	/** The icon of the weapon slot in the worn equipment tab, which is shown or hidden as a whole with its layer. */
+	private Widget wornWeapon(int shownItemId, boolean layerHidden)
+	{
+		final Widget layer = mock(Widget.class);
+		final Widget icon = newSlot(1, shownItemId, 0);
+		when(icon.getParentId()).thenReturn(InterfaceID.Wornitems.SLOT3);
+		when(layer.isHidden()).thenReturn(layerHidden);
+		when(layer.getChild(1)).thenReturn(icon);
+		when(client.getWidget(InterfaceID.Wornitems.SLOT3)).thenReturn(layer);
+		return icon;
+	}
+
+	@Test
+	public void equipmentFadeBeginsOnceTheSlotShowsItsItem()
+	{
+		final Widget icon = wornWeapon(OTHER_ITEM, false);
+		fadeIn.expect(WEAPON_KEY, ITEM, 0);
+
+		fadeIn.update(MS);
+		verify(icon, never()).setOpacity(anyInt());
+
+		when(icon.getItemId()).thenReturn(ITEM);
+		fadeIn.update(2 * MS);
+		assertEquals(START_OPACITY, opacities.get(icon).get());
+
+		fadeIn.update(2 * MS + DURATION_NANOS);
+		assertEquals(0, opacities.get(icon).get());
+	}
+
+	@Test
+	public void equipmentFadeIsDroppedWhenItsInterfaceIsNotOnScreen()
+	{
+		final Widget icon = wornWeapon(ITEM, true);
+		fadeIn.expect(WEAPON_KEY, ITEM, 0);
+
+		fadeIn.update(MS);
+		// Showing the tab later must not replay a fade whose moment has passed
+		when(client.getWidget(InterfaceID.Wornitems.SLOT3).isHidden()).thenReturn(false);
+		fadeIn.update(2 * MS);
+
+		verify(icon, never()).setOpacity(anyInt());
+	}
+
+	@Test
+	public void equipmentFadeIsRestoredWhenItsInterfaceCloses()
+	{
+		final Widget icon = wornWeapon(ITEM, false);
+		fadeIn.expect(WEAPON_KEY, ITEM, 0);
+		fadeIn.update(MS);
+		assertEquals(START_OPACITY, opacities.get(icon).get());
+
+		when(client.getWidget(InterfaceID.Wornitems.SLOT3).isHidden()).thenReturn(true);
+		fadeIn.update(2 * MS);
+		fadeIn.update(3 * MS);
+
+		// Nothing is left holding the sprite invisible
+		fadeIn.restoreAll();
+		assertEquals(0, opacities.get(icon).get());
+	}
+
+	@Test
+	public void equipmentAndInventorySlotsOfTheSameIndexFadeIndependently()
+	{
+		final Widget icon = wornWeapon(ITEM, false);
+		appearAndDraw(0);
+		fadeIn.expect(WEAPON_KEY, ITEM, 0);
+		fadeIn.update(MS);
+
+		assertTrue(opacities.get(icon).get() > 250);
+		assertTrue(opacity.get() > 250);
+	}
 }
