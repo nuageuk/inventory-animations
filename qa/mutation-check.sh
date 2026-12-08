@@ -58,3 +58,10 @@ mutate "blend uses straight rather than premultiplied alpha" $M/SpriteBlend.java
 mutate "drain applies however much of the sprite changes" $M/SpriteBlend.java 	"changed <= visible / 2" "changed <= visible"
 mutate "drain never applies" $M/SpriteBlend.java 	"drainable && changed > 0" "false && changed > 0"
 mutate "drain does not follow the drinking style" $M/InventoryFadeIn.java 	"kind == Kind.DRINKING && config.drinkingStyle() == DrinkingStyle.DRAIN" "kind == Kind.DRINKING"
+mutate "a consumed slot is not told apart from a move" $M/InventoryAnimationsPlugin.java 	"tracker.update(items, pendingConsumptions())" "tracker.update(items)"
+mutate "a consumed slot is claimed even when its old item moved elsewhere" $M/InventoryTracker.java 	"if (other != slot && !candidates.contains(other) && newIds[other] == ids[slot] && newQuantities[other] == quantities[slot])" "if (false)"
+mutate "an expired eat click still claims its slot" $M/InventoryAnimationsPlugin.java 	"if (client.getTickCount() - consumption.tick <= CONSUMPTION_TICKS)
+			{
+				pending.put" "if (true)
+			{
+				pending.put"
