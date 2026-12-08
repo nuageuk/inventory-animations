@@ -293,6 +293,23 @@ public class AnimationLifecycleTest
 	}
 
 	@Test
+	public void switchingThePluginOffAndStraightOnStillRestoresTheIconsTheOldAnimationsHid() throws Exception
+	{
+		wornChanges(SWORD);
+		frame(20);
+		assertEquals(255, weapon.opacity.get());
+
+		// The client thread runs what it is given a little later, by which time the plugin has started again
+		final java.util.List<Runnable> queued = new java.util.ArrayList<>();
+		doAnswer(invocation -> queued.add(invocation.getArgument(0))).when(clientThread).invoke(any(Runnable.class));
+		plugin.shutDown();
+		plugin.startUp();
+		queued.forEach(Runnable::run);
+
+		assertEquals(0, weapon.opacity.get());
+	}
+
+	@Test
 	public void openingTheBankMidAnimationRestoresNativeIconsAndForgetsGhosts() throws Exception
 	{
 		inventoryChanges(EMPTY_ID, PIE);

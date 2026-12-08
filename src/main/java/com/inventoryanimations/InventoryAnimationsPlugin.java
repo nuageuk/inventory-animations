@@ -134,12 +134,15 @@ public class InventoryAnimationsPlugin extends Plugin
 	{
 		overlayManager.remove(fadeOut);
 		overlayManager.remove(scaleIn);
+		// The plugin may start again before the client thread runs this, so it must undo the animations being shut down, not the next ones
+		final InventoryFadeIn stopping = fadeIn;
 		clientThread.invoke(() ->
 		{
 			tracker.reset();
 			equipmentTracker.reset();
 			consumptions.clear();
-			clearAnimations();
+			stopping.restoreAll();
+			fadeOut.clear();
 		});
 	}
 
