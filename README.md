@@ -44,7 +44,7 @@ CAPTURE (bank): assets/demos/bank-side-animations.gif - withdrawing and depositi
 
 ## Equipment
 
-Worn items animate when you equip, unequip or replace them, and stacks such as ammunition pulse as they change. Equipping from the inventory animates the inventory slot and the worn slot separately.
+Worn items fade and scale in when you equip them and fade and shrink out when you remove them. When one worn item replaces another, the old item blends smoothly into the new one instead. Stacks such as ammunition pulse as they change. Equipping from the inventory animates the inventory slot and the worn slot separately.
 
 <!--
 CAPTURE (equipment): assets/demos/equipment-worn-tab.gif - equipping, replacing and removing items in the Worn Equipment tab.
@@ -54,7 +54,7 @@ CAPTURE (bank equipment): assets/demos/equipment-bank.gif - Deposit worn items w
 | <img src="assets/demos/equipment-worn-tab.gif" alt="Equipping and removing items in the Worn Equipment tab" width="300"> | <img src="assets/demos/equipment-bank.gif" alt="Depositing worn items" width="300"> |
 -->
 
-Items that change within their own family while worn, such as a charge being used, crossfade to the new item instead of fading in as if newly equipped. Animations are drawn in the Worn Equipment tab, the bank's worn equipment and the Equipment Stats screen.
+A worn item that changes, such as an amulet losing a charge, blends into its new version in the same way rather than appearing to be equipped again. Animations are drawn in the Worn Equipment tab, the bank's worn equipment and the Equipment Stats screen.
 
 ## Eating and drinking
 
@@ -89,7 +89,6 @@ CAPTURE (settings): assets/screenshots/settings.png - the plugin's settings pane
 
 | Setting | Default | Description |
 | --- | --- | --- |
-| Animate equipment | On | Animates items being worn and removed |
 | Animate while banking | On | Also animates the inventory and equipment while the bank is open |
 | Easing | Ease in-out cubic | The easing curve shared by the fade, scale and pulse effects |
 
@@ -104,10 +103,11 @@ Each effect has its own section with an on/off switch, a duration (50 to 600 ms,
 | Stack increase pulse | Peak size |
 | Stack decrease pulse | Lowest size |
 
-**Eating** and **Drinking** have their own sections, each with an on/off switch, a duration (50 to 600 ms, 150 ms by default) and an easing curve (Ease in-out cubic by default):
+**Equipment**, **Eating** and **Drinking** have their own sections, each with an on/off switch, a duration (50 to 600 ms, 150 ms by default) and an easing curve (Ease in-out cubic by default):
 
 | Section | Controls |
 | --- | --- |
+| Equipment | Whether worn items animate at all, and how a worn item blends into the one that replaces it or into its changed version |
 | Eating | Transitions between the stages of partly eaten food, such as a pie |
 | Drinking | Transitions between potion doses, including the last dose into its empty container. The style can be **Drain** (the default) or **Crossfade** |
 

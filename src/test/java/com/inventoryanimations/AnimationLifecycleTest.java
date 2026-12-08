@@ -424,4 +424,39 @@ public class AnimationLifecycleTest
 		frame(1000);
 		assertEquals(0, pie.opacity.get());
 	}
+
+	@Test
+	public void replacingTheWornWeaponBlendsItIntoTheNewOneThenRestoresTheNativeIcon() throws Exception
+	{
+		wornChanges(SWORD);
+		frame(1000);
+		assertEquals(0, weapon.opacity.get());
+
+		wornChanges(OTHER_SWORD);
+		frame(20);
+		assertEquals("the native icon is held while the blend is drawn", 255, weapon.opacity.get());
+		assertEquals("no fade or scale runs over the replacement", RED, frame(40).getRGB(WEAPON_BOUNDS.x + 18, WEAPON_BOUNDS.y + 16));
+		assertEquals("nothing is drawn in the inventory for it", 0, pixel(frame(40), SWORD_SLOT_BOUNDS));
+
+		assertEquals(0, pixel(frame(1000), WEAPON_BOUNDS));
+		assertEquals(0, weapon.opacity.get());
+	}
+
+	@Test
+	public void aWornReplacementStalledOrInterruptedByAnotherChangeEndsNative() throws Exception
+	{
+		wornChanges(SWORD);
+		frame(1000);
+		wornChanges(OTHER_SWORD);
+		frame(20);
+		assertEquals(255, weapon.opacity.get());
+
+		// Replaced again before the first has finished, then taken off
+		wornChanges(SWORD);
+		frame(20);
+		wornChanges(EMPTY_ID);
+		frame(1000);
+		assertEquals(0, weapon.opacity.get());
+		assertEquals(0, pixel(frame(2000), WEAPON_BOUNDS));
+	}
 }

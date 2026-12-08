@@ -48,7 +48,6 @@ import net.runelite.api.gameval.InventoryID;
 import net.runelite.client.callback.ClientThread;
 import net.runelite.client.config.ConfigManager;
 import net.runelite.client.eventbus.Subscribe;
-import net.runelite.client.game.ItemVariationMapping;
 import net.runelite.client.plugins.Plugin;
 import net.runelite.client.plugins.PluginDescriptor;
 import net.runelite.client.ui.overlay.OverlayManager;
@@ -242,32 +241,29 @@ public class InventoryAnimationsPlugin extends Plugin
 			final boolean consumed = consumption != null && before != null && before.getId() == consumption.itemId
 				&& client.getTickCount() - consumption.tick <= CONSUMPTION_TICKS
 				&& (consumption.food ? config.animateFood() : config.animatePotions());
-			// A worn item that changes into another of its family, as with charges or degrading, is not being equipped
-			final boolean variant = equipment && appeared && before != null
-				&& ItemVariationMapping.map(before.getId()) == ItemVariationMapping.map(items[slot].getId());
 
 			fadeOut.cancel(key);
-			if (!appeared || variant)
+			if (!appeared)
 			{
 				fadeIn.cancel(key);
 			}
 
-			// Food or a potion that is consumed in part turns into what remains, which is shown as one transition
-			final boolean transition = consumed && appeared;
-			if (transition)
+			// An item that is replaced by another, as food or a potion consumed in part or a worn item that is swapped or changes charge,
+			// turns into it as one transition instead of leaving and appearing separately
+			final InventoryFadeIn.Kind kind = !appeared || before == null ? null
+				: equipment ? InventoryFadeIn.Kind.EQUIPMENT
+				: !consumed ? null
+				: consumption.food ? InventoryFadeIn.Kind.EATING : InventoryFadeIn.Kind.DRINKING;
+			if (kind != null)
 			{
-				fadeIn.transition(key, before, items[slot], consumption.food, now);
-			}
-			else if (variant && config.fadeOut())
-			{
-				fadeOut.addConsumed(key, before, items[slot].getId(), now);
+				fadeIn.transition(key, before, items[slot], kind, now);
 			}
 			else if (changes.removed.containsKey(slot))
 			{
 				fadeOut.add(key, changes.removed.get(slot), now);
 			}
 
-			if (appeared && !variant && !transition)
+			if (appeared && kind == null)
 			{
 				fadeIn.expect(key, items[slot].getId(), now);
 			}

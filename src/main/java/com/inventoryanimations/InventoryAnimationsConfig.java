@@ -38,21 +38,10 @@ public interface InventoryAnimationsConfig extends Config
 	String GROUP = "inventoryanimations";
 
 	@ConfigItem(
-		keyName = "animateEquipment",
-		name = "Animate equipment",
-		description = "Animate items being worn and removed, in the worn equipment, equipment stats and bank equipment views",
-		position = 1
-	)
-	default boolean animateEquipment()
-	{
-		return true;
-	}
-
-	@ConfigItem(
 		keyName = "animateWhileBanking",
 		name = "Animate while banking",
 		description = "Also animate the inventory and equipment while the bank is open. The bank's own items are never animated",
-		position = 2
+		position = 1
 	)
 	default boolean animateWhileBanking()
 	{
@@ -62,44 +51,51 @@ public interface InventoryAnimationsConfig extends Config
 	@ConfigSection(
 		name = "Fade in",
 		description = "Items appearing in the inventory or equipment",
-		position = 4
+		position = 3
 	)
 	String FADE_IN_SECTION = "fadeInSection";
 
 	@ConfigSection(
 		name = "Fade out",
 		description = "Items leaving the inventory or equipment",
-		position = 5
+		position = 4
 	)
 	String FADE_OUT_SECTION = "fadeOutSection";
 
 	@ConfigSection(
 		name = "Scale in",
 		description = "Items appearing in the inventory or equipment",
-		position = 6
+		position = 5
 	)
 	String SCALE_IN_SECTION = "scaleInSection";
 
 	@ConfigSection(
 		name = "Scale out",
 		description = "Items leaving the inventory or equipment",
-		position = 7
+		position = 6
 	)
 	String SCALE_OUT_SECTION = "scaleOutSection";
 
 	@ConfigSection(
 		name = "Stack increase pulse",
 		description = "Stacks that gain items",
-		position = 8
+		position = 7
 	)
 	String PULSE_UP_SECTION = "pulseUpSection";
 
 	@ConfigSection(
 		name = "Stack decrease pulse",
 		description = "Stacks that lose items",
-		position = 9
+		position = 8
 	)
 	String PULSE_DOWN_SECTION = "pulseDownSection";
+
+	@ConfigSection(
+		name = "Equipment",
+		description = "Worn items appearing, leaving and being replaced",
+		position = 9
+	)
+	String EQUIPMENT_SECTION = "equipmentSection";
 
 	@ConfigSection(
 		name = "Eating",
@@ -119,7 +115,7 @@ public interface InventoryAnimationsConfig extends Config
 		keyName = "easing",
 		name = "Easing",
 		description = "How the fade and scale animations accelerate over their duration",
-		position = 3
+		position = 2
 	)
 	default Easing easing()
 	{
@@ -451,6 +447,44 @@ public interface InventoryAnimationsConfig extends Config
 		position = 3
 	)
 	default Easing drinkingEasing()
+	{
+		return Easing.EASE_IN_OUT_CUBIC;
+	}
+
+	@ConfigItem(
+		keyName = "animateEquipment",
+		name = "Enabled",
+		description = "Animate items being worn and removed, in the worn equipment, equipment stats and bank equipment views",
+		section = EQUIPMENT_SECTION,
+		position = 0
+	)
+	default boolean animateEquipment()
+	{
+		return true;
+	}
+
+	@Range(min = 50, max = 600)
+	@Units(Units.MILLISECONDS)
+	@ConfigItem(
+		keyName = "equipmentDuration",
+		name = "Replacement duration",
+		description = "How long a worn item takes to change into the one that replaces it, including a change of charge",
+		section = EQUIPMENT_SECTION,
+		position = 1
+	)
+	default int equipmentDuration()
+	{
+		return 150;
+	}
+
+	@ConfigItem(
+		keyName = "equipmentEasing",
+		name = "Replacement easing",
+		description = "How a replacement accelerates over its duration",
+		section = EQUIPMENT_SECTION,
+		position = 2
+	)
+	default Easing equipmentEasing()
 	{
 		return Easing.EASE_IN_OUT_CUBIC;
 	}

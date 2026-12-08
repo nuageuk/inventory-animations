@@ -145,11 +145,14 @@ public class InventoryAnimationsConfigTest
 		assertEquals(DrinkingStyle.DRAIN, config.drinkingStyle());
 		assertEquals("Drain", DrinkingStyle.DRAIN.toString());
 		assertEquals("Crossfade", DrinkingStyle.CROSSFADE.toString());
+		assertEquals(150, config.equipmentDuration());
+		assertEquals(Easing.EASE_IN_OUT_CUBIC, config.equipmentEasing());
+		assertEquals(InventoryAnimationsConfig.EQUIPMENT_SECTION, InventoryAnimationsConfig.class.getMethod("animateEquipment").getAnnotation(ConfigItem.class).section());
 		assertEquals(150, config.eatingDuration());
 		assertEquals(150, config.drinkingDuration());
 		assertEquals(Easing.EASE_IN_OUT_CUBIC, config.eatingEasing());
 		assertEquals(Easing.EASE_IN_OUT_CUBIC, config.drinkingEasing());
-		for (String name : new String[]{"eatingDuration", "drinkingDuration"})
+		for (String name : new String[]{"eatingDuration", "drinkingDuration", "equipmentDuration"})
 		{
 			final Range range = InventoryAnimationsConfig.class.getMethod(name).getAnnotation(Range.class);
 			assertEquals(50, range.min());
