@@ -482,6 +482,17 @@ public class InventoryAnimationsPluginEventsTest
 	}
 
 	@Test
+	public void anotherActionOnTheSlotAfterAnEatClickMeansALaterReplacementIsNotEating()
+	{
+		inventory(new Item(PIE, 1));
+		click("Eat", PIE);
+		click("Use", MenuAction.WIDGET_TARGET, InterfaceID.Inventory.ITEMS, ITEM_SLOT, PIE);
+		inventory(new Item(HALF_PIE, 1));
+
+		assertNotTakenForConsumption();
+	}
+
+	@Test
 	public void depositingAfterARefusedEatClickIsNotEating()
 	{
 		inventory(new Item(PIE, 1));
