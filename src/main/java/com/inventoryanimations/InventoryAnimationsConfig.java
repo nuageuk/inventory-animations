@@ -51,7 +51,7 @@ public interface InventoryAnimationsConfig extends Config
 	@ConfigItem(
 		keyName = "animateFood",
 		name = "Animate eating",
-		description = "Show eaten food with bites taken out of it, and partly eaten food changing into what remains. Uses the fade out duration and visibility",
+		description = "Show partly eaten food changing into what remains. Uses the fade out duration and visibility",
 		position = 2
 	)
 	default boolean animateFood()

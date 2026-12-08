@@ -252,11 +252,7 @@ public class InventoryAnimationsPlugin extends Plugin
 				fadeIn.cancel(key);
 			}
 
-			if (consumed && changes.removed.containsKey(slot) && consumption.food)
-			{
-				fadeOut.addEaten(key, before, now);
-			}
-			else if (consumed && appeared || variant && config.fadeOut())
+			if (consumed && appeared || variant && config.fadeOut())
 			{
 				fadeOut.addConsumed(key, before, items[slot].getId(), now);
 			}

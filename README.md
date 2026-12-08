@@ -60,14 +60,11 @@ Items that change within their own family while worn, such as a charge being use
 
 ### Eating
 
-Food that is eaten shows bites being taken out of it as it fades. Food that leaves something behind, such as a pie, fades into what remains.
+Food that is eaten whole fades and shrinks out like any other item. Food that leaves something behind, such as a pie, fades into what remains.
 
 <!--
-CAPTURE (food): assets/demos/eating-bite.gif - eating a shark.
 CAPTURE (food): assets/demos/eating-partial.gif - eating a pie through both halves.
-| Eating a shark | Eating a pie |
-| :---: | :---: |
-| <img src="assets/demos/eating-bite.gif" alt="A shark being eaten" width="300"> | <img src="assets/demos/eating-partial.gif" alt="A pie being eaten in two halves" width="300"> |
+![A pie being eaten in two halves](assets/demos/eating-partial.gif)
 -->
 
 ### Drinking
@@ -93,7 +90,7 @@ CAPTURE (settings): assets/screenshots/settings.png - the plugin's settings pane
 | Setting | Default | Description |
 | --- | --- | --- |
 | Animate equipment | On | Animates items being worn and removed |
-| Animate eating | On | Bitten-food effect and partly eaten food transitions |
+| Animate eating | On | Partly eaten food transitions |
 | Animate drinking | On | Dose-to-dose and empty-container transitions |
 | Animate while banking | On | Also animates the inventory and equipment while the bank is open |
 | Easing | Ease in-out cubic | The easing curve shared by every effect |

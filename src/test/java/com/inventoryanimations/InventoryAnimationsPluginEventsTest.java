@@ -263,19 +263,18 @@ public class InventoryAnimationsPluginEventsTest
 
 	private void assertNotTakenForConsumption()
 	{
-		verify(fadeOut, never()).addEaten(anyInt(), org.mockito.ArgumentMatchers.any(), anyLong());
 		verify(fadeOut, never()).addConsumed(anyInt(), org.mockito.ArgumentMatchers.any(), anyInt(), anyLong());
 	}
 
 	@Test
-	public void foodThatIsEatenIsBitten()
+	public void foodThatIsEatenWholeFadesOutLikeAnyOtherItem()
 	{
 		inventory(new Item(PIE, 1));
 		click("Eat", PIE);
 		inventory(EMPTY);
 
-		verify(fadeOut).addEaten(eq(ITEM_SLOT), org.mockito.ArgumentMatchers.argThat(item -> item.getId() == PIE), anyLong());
-		verify(fadeOut, never()).add(anyInt(), org.mockito.ArgumentMatchers.any(), anyLong());
+		verify(fadeOut).add(eq(ITEM_SLOT), org.mockito.ArgumentMatchers.argThat(item -> item.getId() == PIE), anyLong());
+		verify(fadeOut, never()).addConsumed(anyInt(), org.mockito.ArgumentMatchers.any(), anyInt(), anyLong());
 	}
 
 	@Test
@@ -311,7 +310,6 @@ public class InventoryAnimationsPluginEventsTest
 		// Decanting, combining and the like replace items in place without any click on them
 		inventory(new Item(DOSE_3, 1));
 
-		verify(fadeOut, never()).addEaten(anyInt(), org.mockito.ArgumentMatchers.any(), anyLong());
 		verify(fadeOut, never()).addConsumed(anyInt(), org.mockito.ArgumentMatchers.any(), anyInt(), anyLong());
 		verify(fadeOut).add(eq(ITEM_SLOT), org.mockito.ArgumentMatchers.argThat(item -> item.getId() == PIE), anyLong());
 	}
@@ -321,10 +319,10 @@ public class InventoryAnimationsPluginEventsTest
 	{
 		inventory(new Item(PIE, 1));
 		click("Eat", HALF_PIE);
-		inventory(EMPTY);
+		inventory(new Item(HALF_PIE, 1));
 
-		verify(fadeOut, never()).addEaten(anyInt(), org.mockito.ArgumentMatchers.any(), anyLong());
-		verify(fadeOut).add(eq(ITEM_SLOT), org.mockito.ArgumentMatchers.any(), anyLong());
+		verify(fadeOut, never()).addConsumed(anyInt(), org.mockito.ArgumentMatchers.any(), anyInt(), anyLong());
+		verify(fadeIn).expect(eq(ITEM_SLOT), eq(HALF_PIE), anyLong());
 	}
 
 	@Test
@@ -336,10 +334,10 @@ public class InventoryAnimationsPluginEventsTest
 
 		// The click was refused, and the pie is dropped much later
 		when(client.getTickCount()).thenReturn(13);
-		inventory(EMPTY);
+		inventory(new Item(HALF_PIE, 1));
 
-		verify(fadeOut, never()).addEaten(anyInt(), org.mockito.ArgumentMatchers.any(), anyLong());
-		verify(fadeOut).add(eq(ITEM_SLOT), org.mockito.ArgumentMatchers.any(), anyLong());
+		verify(fadeOut, never()).addConsumed(anyInt(), org.mockito.ArgumentMatchers.any(), anyInt(), anyLong());
+		verify(fadeIn).expect(eq(ITEM_SLOT), eq(HALF_PIE), anyLong());
 	}
 
 	@Test
@@ -348,9 +346,9 @@ public class InventoryAnimationsPluginEventsTest
 		doReturn(false).when(config).animateFood();
 		inventory(new Item(PIE, 1), new Item(DOSE_4, 1));
 		click("Eat", PIE);
-		inventory(EMPTY, new Item(DOSE_4, 1));
-		verify(fadeOut, never()).addEaten(anyInt(), org.mockito.ArgumentMatchers.any(), anyLong());
-		verify(fadeOut).add(eq(ITEM_SLOT), org.mockito.ArgumentMatchers.any(), anyLong());
+		inventory(new Item(HALF_PIE, 1), new Item(DOSE_4, 1));
+		verify(fadeOut, never()).addConsumed(anyInt(), org.mockito.ArgumentMatchers.any(), anyInt(), anyLong());
+		verify(fadeIn).expect(eq(ITEM_SLOT), eq(HALF_PIE), anyLong());
 
 		doReturn(false).when(config).animatePotions();
 		click("Drink", ITEM_SLOT + 1, DOSE_4);
@@ -453,9 +451,9 @@ public class InventoryAnimationsPluginEventsTest
 		inventory(new Item(PIE, 1));
 		click("Eat", PIE);
 		when(client.getTickCount()).thenReturn(12);
-		inventory(EMPTY);
+		inventory(new Item(HALF_PIE, 1));
 
-		verify(fadeOut).addEaten(eq(ITEM_SLOT), org.mockito.ArgumentMatchers.any(), anyLong());
+		verify(fadeOut).addConsumed(eq(ITEM_SLOT), org.mockito.ArgumentMatchers.any(), eq(HALF_PIE), anyLong());
 	}
 
 	@Test
@@ -508,9 +506,9 @@ public class InventoryAnimationsPluginEventsTest
 		inventory(new Item(PIE, 1));
 		click("Eat", PIE);
 		click("Walk here", MenuAction.WALK, 0, 0, -1);
-		inventory(EMPTY);
+		inventory(new Item(HALF_PIE, 1));
 
-		verify(fadeOut).addEaten(eq(ITEM_SLOT), org.mockito.ArgumentMatchers.any(), anyLong());
+		verify(fadeOut).addConsumed(eq(ITEM_SLOT), org.mockito.ArgumentMatchers.any(), eq(HALF_PIE), anyLong());
 	}
 
 	@Test

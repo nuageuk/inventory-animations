@@ -89,8 +89,7 @@ public class StressTest
 		}
 
 		final BufferedImage canvas = new BufferedImage(1200, 40, BufferedImage.TYPE_INT_ARGB);
-		drawFrames(overlay, canvas, false);
-		final long now = drawFrames(overlay, canvas, true) + 5_000 * MS;
+		final long now = drawFrames(overlay, canvas) + 5_000 * MS;
 		overlay.render(canvas.createGraphics(), now);
 		overlay.render(canvas.createGraphics(), now + MS);
 		// With every ghost expired a further render draws nothing, however many frames there are
@@ -99,31 +98,24 @@ public class StressTest
 		assertEquals(0, blank.getRGB(10, 10));
 	}
 
-	private long drawFrames(InventoryFadeOutOverlay overlay, BufferedImage canvas, boolean eaten)
+	private long drawFrames(InventoryFadeOutOverlay overlay, BufferedImage canvas)
 	{
 		long now = 0;
 		final long started = System.nanoTime();
-		// Eaten and plain ghosts replaced again and again, as when eating or banking quickly
+		// Ghosts replaced again and again, as when banking quickly
 		for (int frame = 0; frame < 400; frame++)
 		{
 			if (frame % 10 == 0)
 			{
 				for (int slot = 0; slot < 28; slot++)
 				{
-					if (slot % 2 == 0 && eaten)
-					{
-						overlay.addEaten(slot, new Item(385, 1), now);
-					}
-					else
-					{
-						overlay.add(slot, new Item(385, 1), now);
-					}
+					overlay.add(slot, new Item(385, 1), now);
 				}
 			}
 			overlay.render(canvas.createGraphics(), now);
 			now += 20 * MS;
 		}
-		System.out.println("400 frames of up to 28 " + (eaten ? "eaten and plain" : "plain") + " ghosts drawn in " + (System.nanoTime() - started) / MS + " ms");
+		System.out.println("400 frames of up to 28 ghosts drawn in " + (System.nanoTime() - started) / MS + " ms");
 
 		return now;
 	}

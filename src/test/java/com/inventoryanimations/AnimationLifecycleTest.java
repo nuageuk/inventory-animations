@@ -311,7 +311,7 @@ public class AnimationLifecycleTest
 	}
 
 	@Test
-	public void eatingWhileTheFoodIsStillScalingInRestoresItAndBitesTheGhost() throws Exception
+	public void eatingWhileTheFoodIsStillScalingInRestoresItAndFadesItOut() throws Exception
 	{
 		inventoryChanges(SWORD, EMPTY_ID);
 		inventoryChanges(SWORD, PIE);
@@ -323,8 +323,7 @@ public class AnimationLifecycleTest
 
 		final BufferedImage canvas = frame(40);
 		assertEquals("the scale-in is cancelled and the slot is native again", 0, pie.opacity.get());
-		assertNotEquals("the eaten pie leaves a ghost", 0, canvas.getRGB(PIE_SLOT_BOUNDS.x + 18, PIE_SLOT_BOUNDS.y + 16)
-			| canvas.getRGB(PIE_SLOT_BOUNDS.x + 5, PIE_SLOT_BOUNDS.y + 5));
+		assertNotEquals("the eaten pie leaves a ghost", 0, canvas.getRGB(PIE_SLOT_BOUNDS.x + 18, PIE_SLOT_BOUNDS.y + 16));
 		assertEquals(0, pixel(frame(1000), PIE_SLOT_BOUNDS));
 	}
 
