@@ -29,6 +29,7 @@ import java.awt.Dimension;
 import java.awt.Graphics2D;
 import java.util.Arrays;
 import java.util.List;
+import java.util.function.ObjIntConsumer;
 import net.runelite.api.gameval.InterfaceID;
 import net.runelite.client.ui.overlay.Overlay;
 import net.runelite.client.ui.overlay.OverlayLayer;
@@ -42,20 +43,14 @@ import net.runelite.client.ui.overlay.OverlayPosition;
  */
 final class InterfaceOverlay extends Overlay
 {
-	/** Draws what belongs to the slots held by the container. */
-	interface Painter
-	{
-		void paint(Graphics2D graphics, int container);
-	}
-
 	private final String name;
 	private final int container;
-	private final Painter painter;
+	private final ObjIntConsumer<Graphics2D> painter;
 
 	/** Marks an overlay that is drawn in the layer above all widgets, not after an interface. */
 	private static final int NO_HOOK = -1;
 
-	private InterfaceOverlay(String name, int interfaceId, int container, Painter painter)
+	private InterfaceOverlay(String name, int interfaceId, int container, ObjIntConsumer<Graphics2D> painter)
 	{
 		this.name = name;
 		this.container = container;
@@ -73,7 +68,7 @@ final class InterfaceOverlay extends Overlay
 	}
 
 	/** Returns an overlay for the main inventory, then one for the inventory beside the bank. */
-	static List<Overlay> forInventories(String name, Painter painter)
+	static List<Overlay> forInventories(String name, ObjIntConsumer<Graphics2D> painter)
 	{
 		return Arrays.asList(
 			new InterfaceOverlay(name + "Inventory", InterfaceID.INVENTORY, InterfaceID.Inventory.ITEMS, painter),
@@ -89,7 +84,7 @@ final class InterfaceOverlay extends Overlay
 	@Override
 	public Dimension render(Graphics2D graphics)
 	{
-		painter.paint(graphics, container);
+		painter.accept(graphics, container);
 		return null;
 	}
 }
