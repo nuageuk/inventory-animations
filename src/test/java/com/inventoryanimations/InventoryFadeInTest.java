@@ -133,6 +133,17 @@ public class InventoryFadeInTest
 	}
 
 	@Test
+	public void changingTheEasingMidFadeLeavesTheRunningFadeAlone()
+	{
+		appearAndDraw(0);
+
+		doReturn(Easing.EASE_IN_CUBIC).when(config).easing();
+		fadeIn.update(DURATION_NANOS / 2);
+
+		assertEquals("still the linear curve it began with", START_OPACITY / 2, opacity.get(), 1);
+	}
+
+	@Test
 	public void appliesConfiguredEasingToOpacity()
 	{
 		doReturn(Easing.EASE_IN_CUBIC).when(config).easing();

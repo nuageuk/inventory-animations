@@ -63,11 +63,12 @@ class InventoryFadeOutOverlay extends Overlay
 		private final float startAlpha;
 		private final long scaleDuration;
 		private final float endScale;
+		private final Easing easing;
 		/** How long the ghost lasts, which is as long as its longest effect. */
 		private final long duration;
 		private long start;
 
-		private Ghost(Item item, long registered, long fadeDuration, float startAlpha, long scaleDuration, float endScale)
+		private Ghost(Item item, long registered, long fadeDuration, float startAlpha, long scaleDuration, float endScale, Easing easing)
 		{
 			this.item = item;
 			this.registered = registered;
@@ -75,6 +76,7 @@ class InventoryFadeOutOverlay extends Overlay
 			this.startAlpha = startAlpha;
 			this.scaleDuration = scaleDuration;
 			this.endScale = endScale;
+			this.easing = easing;
 			this.duration = Math.max(fadeDuration, scaleDuration);
 		}
 	}
@@ -108,7 +110,7 @@ class InventoryFadeOutOverlay extends Overlay
 			fade ? TimeUnit.MILLISECONDS.toNanos(config.fadeOutDuration()) : 0,
 			config.fadeOutVisibility() / 100f,
 			scale ? TimeUnit.MILLISECONDS.toNanos(config.scaleOutDuration()) : 0,
-			config.scaleOutEnd() / 100f));
+			config.scaleOutEnd() / 100f, config.easing()));
 	}
 
 	void cancel(int slot)
@@ -176,9 +178,8 @@ class InventoryFadeOutOverlay extends Overlay
 
 	private void draw(Graphics2D graphics, Ghost ghost, Rectangle bounds, long elapsed)
 	{
-		final Easing easing = config.easing();
-		final float alpha = ghost.fadeDuration == 0 ? 1f : ghost.startAlpha * (1f - easing.apply(elapsed / (float) ghost.fadeDuration));
-		final float scale = ghost.scaleDuration == 0 ? 1f : 1f - (1f - ghost.endScale) * easing.apply(elapsed / (float) ghost.scaleDuration);
+		final float alpha = ghost.fadeDuration == 0 ? 1f : ghost.startAlpha * (1f - ghost.easing.apply(elapsed / (float) ghost.fadeDuration));
+		final float scale = ghost.scaleDuration == 0 ? 1f : 1f - (1f - ghost.endScale) * ghost.easing.apply(elapsed / (float) ghost.scaleDuration);
 		final BufferedImage image = itemManager.getImage(ghost.item.getId(), ghost.item.getQuantity(), ghost.item.getQuantity() > 1);
 		SlotSprite.draw(graphics, image, bounds, scale, alpha);
 	}

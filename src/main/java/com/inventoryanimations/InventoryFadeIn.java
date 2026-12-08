@@ -84,15 +84,15 @@ class InventoryFadeIn
 		/** Whether a potion's liquid may drain, which is fixed when the transition is registered. */
 		private boolean drain;
 		private SpriteBlend blend;
-		/** How a transition accelerates, which is fixed when it is registered. */
-		private Easing easing;
+		/** How the animation accelerates, which is fixed when it is registered. */
+		private final Easing easing;
 		private Widget widget;
 		/** The opacity the slot had before we touched it, or that another writer last set. */
 		private int original;
 		/** The opacity we last wrote, or UNSET if we have not written to the current widget. */
 		private int applied = UNSET;
 
-		private Fade(int key, int itemId, int quantity, long registered, long fadeDuration, int startOpacity, long scaleDuration, float scale, boolean pulse)
+		private Fade(int key, int itemId, int quantity, long registered, long fadeDuration, int startOpacity, long scaleDuration, float scale, boolean pulse, Easing easing)
 		{
 			this.key = key;
 			this.itemId = itemId;
@@ -103,6 +103,7 @@ class InventoryFadeIn
 			this.scaleDuration = scaleDuration;
 			this.scale = scale;
 			this.pulse = pulse;
+			this.easing = easing;
 		}
 	}
 
@@ -142,7 +143,7 @@ class InventoryFadeIn
 			fade ? TimeUnit.MILLISECONDS.toNanos(config.fadeInDuration()) : 0,
 			255 * (100 - config.fadeInVisibility()) / 100,
 			scale ? TimeUnit.MILLISECONDS.toNanos(config.scaleInDuration()) : 0,
-			config.scaleInStart() / 100f, false));
+			config.scaleInStart() / 100f, false, config.easing()));
 	}
 
 	/**
@@ -159,7 +160,7 @@ class InventoryFadeIn
 		cancel(slot);
 		fades.put(slot, new Fade(slot, item.getId(), item.getQuantity(), now, 0, 0,
 			TimeUnit.MILLISECONDS.toNanos(increase ? config.pulseUpDuration() : config.pulseDownDuration()),
-			(increase ? config.pulseUpScale() : config.pulseDownScale()) / 100f, true));
+			(increase ? config.pulseUpScale() : config.pulseDownScale()) / 100f, true, config.easing()));
 	}
 
 	/** What is changing into what, which decides the settings its transition follows. */
@@ -183,8 +184,8 @@ class InventoryFadeIn
 
 		cancel(slot);
 		final int duration = kind == Kind.EATING ? config.eatingDuration() : kind == Kind.DRINKING ? config.drinkingDuration() : config.equipmentDuration();
-		final Fade fade = new Fade(slot, after.getId(), ANY_QUANTITY, now, TimeUnit.MILLISECONDS.toNanos(duration), 0, 0, 1f, false);
-		fade.easing = kind == Kind.EATING ? config.eatingEasing() : kind == Kind.DRINKING ? config.drinkingEasing() : config.equipmentEasing();
+		final Easing easing = kind == Kind.EATING ? config.eatingEasing() : kind == Kind.DRINKING ? config.drinkingEasing() : config.equipmentEasing();
+		final Fade fade = new Fade(slot, after.getId(), ANY_QUANTITY, now, TimeUnit.MILLISECONDS.toNanos(duration), 0, 0, 1f, false, easing);
 		fade.drain = kind == Kind.DRINKING && config.drinkingStyle() == DrinkingStyle.DRAIN;
 		fade.previousId = before.getId();
 		fade.previousQuantity = before.getQuantity();
@@ -385,7 +386,6 @@ class InventoryFadeIn
 			return true;
 		}
 
-		final Easing easing = config.easing();
 		if (fade.blend != null)
 		{
 			fade.applied = HIDDEN;
@@ -393,22 +393,22 @@ class InventoryFadeIn
 		}
 		else if (fade.sprite == null)
 		{
-			final float eased = easing.apply(elapsed / (float) fade.fadeDuration);
+			final float eased = fade.easing.apply(elapsed / (float) fade.fadeDuration);
 			fade.applied = fade.startOpacity + (int) ((fade.original - fade.startOpacity) * eased);
 		}
 		else
 		{
 			// The overlay draws both effects, so the native sprite stays hidden until they have both finished
 			final float startAlpha = 1f - fade.startOpacity / (float) HIDDEN;
-			final float alpha = fade.fadeDuration == 0 ? 1f : startAlpha + (1f - startAlpha) * easing.apply(elapsed / (float) fade.fadeDuration);
+			final float alpha = fade.fadeDuration == 0 ? 1f : startAlpha + (1f - startAlpha) * fade.easing.apply(elapsed / (float) fade.fadeDuration);
 			fade.applied = HIDDEN;
-			scaleIn.show(fade.key, slot, fade.sprite, scaleAt(fade, elapsed, easing), alpha, now);
+			scaleIn.show(fade.key, slot, fade.sprite, scaleAt(fade, elapsed), alpha, now);
 		}
 		slot.setOpacity(fade.applied);
 		return false;
 	}
 
-	private static float scaleAt(Fade fade, long elapsed, Easing easing)
+	private static float scaleAt(Fade fade, long elapsed)
 	{
 		if (fade.scaleDuration == 0)
 		{
@@ -419,9 +419,9 @@ class InventoryFadeIn
 		if (fade.pulse)
 		{
 			// Out to the peak and back, so the animation starts and ends at full size
-			return 1f + (fade.scale - 1f) * easing.apply(1f - Math.abs(2f * progress - 1f));
+			return 1f + (fade.scale - 1f) * fade.easing.apply(1f - Math.abs(2f * progress - 1f));
 		}
-		return fade.scale + (1f - fade.scale) * easing.apply(progress);
+		return fade.scale + (1f - fade.scale) * fade.easing.apply(progress);
 	}
 
 	private static boolean isEquipment(Fade fade)
