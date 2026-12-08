@@ -18,7 +18,8 @@ CAPTURE (hero): assets/demos/hero.gif - a short mixed clip: withdraw, equip, eat
 Items fade and scale in when they appear and fade and shrink out when they leave. Items that move or swap slots are not treated as appearing or leaving.
 
 <!--
-CAPTURE (inventory): assets/demos/inventory-fade-scale.gif - picking up and dropping items with the default settings.
+CAPTURE (inventory fade-in): assets/demos/inventory-fade-in.gif - picking up or withdrawing items with the default settings.
+CAPTURE (inventory fade-out): assets/demos/inventory-fade-out.gif - dropping items with the default settings.
 | Items appearing | Items leaving |
 | :---: | :---: |
 | <img src="assets/demos/inventory-fade-in.gif" alt="Items fading and scaling in" width="300"> | <img src="assets/demos/inventory-fade-out.gif" alt="Items fading and shrinking out" width="300"> |
@@ -29,7 +30,7 @@ CAPTURE (inventory): assets/demos/inventory-fade-scale.gif - picking up and drop
 A stack briefly grows when its quantity increases and shrinks when it decreases.
 
 <!--
-CAPTURE (pulses): assets/demos/stack-pulses.gif - a stack of runes or coins gaining and losing quantity.
+CAPTURE (quantity pulses): assets/demos/stack-pulses.gif - a stack of runes or coins gaining and then losing quantity.
 ![A stack pulsing as its quantity changes](assets/demos/stack-pulses.gif)
 -->
 
@@ -38,7 +39,7 @@ CAPTURE (pulses): assets/demos/stack-pulses.gif - a stack of runes or coins gain
 The inventory beside the bank animates as you deposit and withdraw. The bank's own item grid is never animated. Turn this off with **Animate while banking**.
 
 <!--
-CAPTURE (bank): assets/demos/bank-side-animations.gif - withdrawing and depositing with the bank open.
+CAPTURE (banking): assets/demos/bank-side-animations.gif - withdrawing and depositing with the bank open.
 ![The inventory beside the bank animating](assets/demos/bank-side-animations.gif)
 -->
 
@@ -47,14 +48,21 @@ CAPTURE (bank): assets/demos/bank-side-animations.gif - withdrawing and depositi
 Worn items fade and scale in when you equip them and fade and shrink out when you remove them. When one worn item replaces another, the old item blends smoothly into the new one instead. Stacks such as ammunition pulse as they change. Equipping from the inventory animates the inventory slot and the worn slot separately.
 
 <!--
-CAPTURE (equipment): assets/demos/equipment-worn-tab.gif - equipping, replacing and removing items in the Worn Equipment tab.
+CAPTURE (worn equipment): assets/demos/equipment-worn-tab.gif - equipping and removing items in the Worn Equipment tab.
 CAPTURE (bank equipment): assets/demos/equipment-bank.gif - Deposit worn items with the bank's worn equipment showing.
 | Worn Equipment tab | Bank worn equipment |
 | :---: | :---: |
 | <img src="assets/demos/equipment-worn-tab.gif" alt="Equipping and removing items in the Worn Equipment tab" width="300"> | <img src="assets/demos/equipment-bank.gif" alt="Depositing worn items" width="300"> |
 -->
 
-A worn item that changes, such as an amulet losing a charge, blends into its new version in the same way rather than appearing to be equipped again. Animations are drawn in the Worn Equipment tab, the bank's worn equipment and the Equipment Stats screen.
+### Replacements
+
+A worn item that is replaced by another, or that changes, such as an amulet losing a charge, blends into its new version rather than appearing to be equipped again. Animations are drawn in the Worn Equipment tab, the bank's worn equipment and the Equipment Stats screen.
+
+<!--
+CAPTURE (equipment replacement): assets/demos/equipment-replacement.gif - swapping one weapon for another and an amulet of glory changing charge, in the Worn Equipment tab.
+![A worn weapon blending into its replacement](assets/demos/equipment-replacement.gif)
+-->
 
 ## Eating and drinking
 
@@ -69,11 +77,18 @@ CAPTURE (food): assets/demos/eating-partial.gif - eating a pie through both halv
 
 ### Drinking
 
-A drunk potion drains smoothly into its next dose, with the liquid lowering from the top down, and the last dose changes into the empty container. The sprites stay at their normal size and position throughout. If a potion changes too much for a drain to make sense, or you prefer it, the **Crossfade** style blends the two sprites instead.
+A drunk potion drains smoothly into its next dose, with the liquid lowering from the top down, and the last dose changes into the empty container. The sprites stay at their normal size and position throughout.
 
 <!--
-CAPTURE (potion): assets/demos/drinking-potion-doses.gif - a four-dose potion drunk down to the vial.
+CAPTURE (potion drain): assets/demos/drinking-potion-doses.gif - a four-dose potion drunk down to the vial with the Drain style.
 ![A potion draining from one dose to the next](assets/demos/drinking-potion-doses.gif)
+-->
+
+If a potion changes too much for a drain to make sense, or you prefer it, the **Crossfade** style blends the two sprites instead.
+
+<!--
+CAPTURE (potion crossfade): assets/demos/drinking-potion-crossfade.gif - the same potion drunk with Drinking > Style set to Crossfade.
+![A potion crossfading from one dose to the next](assets/demos/drinking-potion-crossfade.gif)
 -->
 
 ### How eating and drinking are detected
@@ -117,14 +132,13 @@ Food that is eaten whole uses the **Fade out** and **Scale out** sections like a
 
 The effects are drawn by RuneLite's normal overlay system. The plugin never changes an item, only how it is drawn, and it returns to the game's own item display if an effect cannot be drawn or the item is being dragged.
 
-Plugins that hide or replace the item sprites in your inventory, such as Inventory ReTexture, can stop those items animating.
+Plugins that hide or replace the item sprites in your inventory, such as Inventory ReTexture, may stop those items animating.
 
 ## Known limitations
 
 - The first bank withdrawal after opening the bank occasionally appears without its animation. The item is unaffected.
 - Only items with the **Eat** or **Drink** menu option get the eating and drinking effects.
-- The bitten-food effect is a simple mask, not a picture of the real food being bitten.
-- The Equipment Stats screen depends on that interface's layout, so its worn items may not animate.
+- Worn items in the Equipment Stats screen may not animate, as that interface is laid out differently from the Worn Equipment tab.
 
 ## Installation
 
