@@ -500,7 +500,6 @@ public class InventoryFadeOutOverlayTest
 	}
 
 	private static final int RED = 0xFFFF0000;
-	private static final int HALF_PIE = 2333;
 
 	/** Draws the ghost onto a fresh canvas at the given time. */
 	private BufferedImage canvasAt(long now)
@@ -508,37 +507,6 @@ public class InventoryFadeOutOverlayTest
 		final BufferedImage canvas = new BufferedImage(300, 120, BufferedImage.TYPE_INT_ARGB);
 		overlay.render(canvas.createGraphics(), now);
 		return canvas;
-	}
-
-	@Test
-	public void crossfadeGhostWaitsForTheSuccessorToBeShown()
-	{
-		when(itemManager.getImage(anyInt(), anyInt(), anyBoolean())).thenReturn(solid(RED));
-		when(slot.isHidden()).thenReturn(false);
-		when(slot.getItemId()).thenReturn(SHARK.getId());
-		overlay.addConsumed(SLOT, SHARK, HALF_PIE, T0);
-
-		// The slot still shows the item that was consumed, which is drawn natively
-		assertEquals(0, canvasAt(T0).getRGB(58, 76));
-
-		when(slot.getItemId()).thenReturn(HALF_PIE);
-		assertEquals(RED, canvasAt(T0 + MS).getRGB(58, 76));
-		assertEquals(0, canvasAt(T0 + MS + DURATION_NANOS).getRGB(58, 76));
-	}
-
-	@Test
-	public void crossfadeGhostIsDroppedWhenSomethingElseTakesTheSlot()
-	{
-		when(itemManager.getImage(anyInt(), anyInt(), anyBoolean())).thenReturn(solid(RED));
-		when(slot.isHidden()).thenReturn(false);
-		when(slot.getItemId()).thenReturn(HALF_PIE);
-		overlay.addConsumed(SLOT, SHARK, HALF_PIE, T0);
-		assertEquals(RED, canvasAt(T0).getRGB(58, 76));
-
-		when(slot.getItemId()).thenReturn(379);
-
-		assertEquals(0, canvasAt(T0 + MS).getRGB(58, 76));
-		assertEquals(0, canvasAt(T0 + 2 * MS).getRGB(58, 76));
 	}
 
 	@Test

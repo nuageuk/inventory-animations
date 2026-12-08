@@ -287,7 +287,6 @@ public class InventoryAnimationsPluginEventsTest
 
 		verify(fadeIn).transition(eq(ITEM_SLOT), org.mockito.ArgumentMatchers.argThat(item -> item.getId() == PIE), org.mockito.ArgumentMatchers.argThat(item -> item.getId() == HALF_PIE), eq(InventoryFadeIn.Kind.EATING), anyLong());
 		verify(fadeIn, never()).expect(anyInt(), eq(HALF_PIE), anyLong());
-		verify(fadeOut, never()).addConsumed(anyInt(), org.mockito.ArgumentMatchers.any(), anyInt(), anyLong());
 		verify(fadeOut, never()).add(anyInt(), org.mockito.ArgumentMatchers.any(), anyLong());
 	}
 

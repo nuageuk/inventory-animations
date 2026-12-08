@@ -63,15 +63,12 @@ class InventoryFadeOutOverlay extends Overlay
 		private final float startAlpha;
 		private final long scaleDuration;
 		private final float endScale;
-		/** The item that takes the slot over while the ghost is drawn over it, or EMPTY if the slot is left empty. */
-		private final int successor;
 		/** How long the ghost lasts, which is as long as its longest effect. */
 		private final long duration;
 		private long start;
 
-		private Ghost(Item item, long registered, long fadeDuration, float startAlpha, long scaleDuration, float endScale, int successor)
+		private Ghost(Item item, long registered, long fadeDuration, float startAlpha, long scaleDuration, float endScale)
 		{
-			this.successor = successor;
 			this.item = item;
 			this.registered = registered;
 			this.fadeDuration = fadeDuration;
@@ -81,8 +78,6 @@ class InventoryFadeOutOverlay extends Overlay
 			this.duration = Math.max(fadeDuration, scaleDuration);
 		}
 	}
-
-	private static final int EMPTY = -1;
 
 	private final Client client;
 	private final ItemManager itemManager;
@@ -113,14 +108,7 @@ class InventoryFadeOutOverlay extends Overlay
 			fade ? TimeUnit.MILLISECONDS.toNanos(config.fadeOutDuration()) : 0,
 			config.fadeOutVisibility() / 100f,
 			scale ? TimeUnit.MILLISECONDS.toNanos(config.scaleOutDuration()) : 0,
-			config.scaleOutEnd() / 100f, EMPTY));
-	}
-
-	/** Registers a ghost of an item that was consumed in part, which fades out over the item that takes its place. */
-	void addConsumed(int slot, Item item, int successor, long now)
-	{
-		ghosts.put(slot, new Ghost(item, now, TimeUnit.MILLISECONDS.toNanos(config.fadeOutDuration()),
-			config.fadeOutVisibility() / 100f, 0, 1f, successor));
+			config.scaleOutEnd() / 100f));
 	}
 
 	void cancel(int slot)
@@ -161,7 +149,7 @@ class InventoryFadeOutOverlay extends Overlay
 				continue;
 			}
 
-			if (!isReplaced(ghost, slot))
+			if (!InventorySlots.isEmpty(slot))
 			{
 				// The slot has not been redrawn yet, so the item is still drawn natively
 				continue;
@@ -183,12 +171,7 @@ class InventoryFadeOutOverlay extends Overlay
 		}
 
 		// A slot that holds something other than what was expected has received something new
-		return isReplaced(ghost, slot) && now - ghost.start < ghost.duration;
-	}
-
-	private static boolean isReplaced(Ghost ghost, Widget slot)
-	{
-		return ghost.successor == EMPTY ? InventorySlots.isEmpty(slot) : slot.getItemId() == ghost.successor && !slot.isHidden();
+		return InventorySlots.isEmpty(slot) && now - ghost.start < ghost.duration;
 	}
 
 	private void draw(Graphics2D graphics, Ghost ghost, Rectangle bounds, long elapsed)
