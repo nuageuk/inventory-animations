@@ -587,4 +587,37 @@ public class AnimationLifecycleTest
 		assertEquals(0, weapon.opacity.get());
 		assertEquals(0, pixel(frame(2000), WEAPON_BOUNDS));
 	}
+
+	@Test
+	public void aWornChangeMadeWhileTheEquipmentTabIsHiddenIsNotReplayedWhenItIsShown() throws Exception
+	{
+		final Widget layer = client.getWidget(InterfaceID.Wornitems.SLOT3);
+		when(client.getWidget(InterfaceID.Wornitems.SLOT3)).thenReturn(null);
+
+		wornChanges(SWORD);
+		frame(20);
+		when(client.getWidget(InterfaceID.Wornitems.SLOT3)).thenReturn(layer);
+
+		final BufferedImage shown = frame(60);
+		assertEquals("nothing is replayed over the icon", 0, pixel(shown, WEAPON_BOUNDS));
+		assertEquals(0, weapon.opacity.get());
+		assertEquals(0, pixel(frame(2000), WEAPON_BOUNDS));
+	}
+
+	@Test
+	public void theEquipmentTabBeingHiddenMidAnimationRestoresTheIconAndDoesNotResumeWhenShownAgain() throws Exception
+	{
+		final Widget layer = client.getWidget(InterfaceID.Wornitems.SLOT3);
+		wornChanges(SWORD);
+		frame(20);
+		assertEquals(255, weapon.opacity.get());
+
+		when(client.getWidget(InterfaceID.Wornitems.SLOT3)).thenReturn(null);
+		frame(40);
+		assertEquals("the icon is native while the tab is away", 0, weapon.opacity.get());
+		when(client.getWidget(InterfaceID.Wornitems.SLOT3)).thenReturn(layer);
+
+		assertEquals(0, pixel(frame(60), WEAPON_BOUNDS));
+		assertEquals(0, weapon.opacity.get());
+	}
 }
