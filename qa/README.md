@@ -77,3 +77,21 @@ While one of these interfaces replaces the inventory tab, pending animations are
 - [ ] Switch the plugin off and on repeatedly during animations: every icon ends native.
 - [ ] Craft, fletch, make potions, clean herbs, open caskets and uncharge items: each change looks sensible (a replaced item fades in, a used one fades out) and none blends as if eaten.
 - [ ] Switch several worn items at once with a gear switch, including a two-handed weapon, ammunition and a charged amulet: each slot animates, and none stays hidden.
+
+## Side inventories: evidence and the diagnostic build
+
+From the RuneLite sources (API 1.13.9 and the client plugins), none verified against the live client:
+
+- `EquipmentSide.ITEMS` slots are drawn by script 154 (`INTERFACE_INV_DRAW_SLOT_BIG`), not 6011, so they are never announced; the plugin binds them once the slot shows its item.
+- The Anti Drag plugin treats `BankDepositbox.INVENTORY` as a container whose dynamic children are slots, built by script 144.
+- The Item Stats plugin hides `GeOffersSide.ITEMS` while it shows its own panel, so that widget can be hidden although the Grand Exchange is open.
+- Nothing in the sources gives the slot-to-child mapping, the redraw script or the timing of `Shopside`, `GeOffersSide`, `GePricecheckerSide`, `DeathCofferSide`, `PartydropSide` or `ItemsetsSide`.
+
+None of these is supported until the diagnostic output below shows, for each, that child N holds inventory slot N, that its contents follow the inventory, and when it is redrawn.
+
+`diag/side-inventory-widgets` (local, not for merging) adds `SideInventoryDiagnostics`, which only reads widgets and logs `[IA-DIAG]` lines to `~/.runelite/logs/client.log`.
+Run it with `git checkout diag/side-inventory-widgets` then `./gradlew run`, and with a few items in the inventory open each of: a shop, the deposit box, the Grand Exchange offer screen, the price checker,
+the death coffer, a party chest, an item sets screen, Equipment Stats and the bank. At each, pick up or drop an item once and click an item once. Then send the `[IA-DIAG]` lines.
+Per interface it reports whether the widget is shown, its bounds and parent, how many children there are and how many match the real inventory slot by slot (item and quantity),
+how many frames the widget takes to follow an inventory change, which scripts redraw its children, and what a click reports. The shop's stock widget is included for contrast and must not match.
+Trading is not covered.
