@@ -234,7 +234,7 @@ class InventoryFadeIn
 
 		final Widget items = InventorySlots.active(client);
 		final boolean visible = items != null && !items.isHidden();
-		final boolean spriteFetched = bindPending(visible, now);
+		final boolean spriteFetched = bindPending(items, visible, now);
 		// Those bound together start together, once every sprite they needed has been fetched
 		final long started = spriteFetched ? Math.max(now, clock.getAsLong()) : now;
 		for (Iterator<Map.Entry<Integer, Fade>> it = fades.entrySet().iterator(); it.hasNext(); )
@@ -246,7 +246,7 @@ class InventoryFadeIn
 				continue;
 			}
 
-			final Widget slot = InventorySlots.widget(client, entry.getKey());
+			final Widget slot = InventorySlots.widget(client, items, entry.getKey());
 			if (slot == null)
 			{
 				// Torn down inventory widgets are left alone, but equipment ones are only hidden and may be shown again
@@ -285,7 +285,7 @@ class InventoryFadeIn
 	 * Drops pending fades that can no longer begin and binds those whose slot now shows its item,
 	 * without starting them. Returns whether any of them needed a sprite.
 	 */
-	private boolean bindPending(boolean visible, long now)
+	private boolean bindPending(Widget items, boolean visible, long now)
 	{
 		boolean spriteFetched = false;
 		for (Iterator<Map.Entry<Integer, Fade>> it = fades.entrySet().iterator(); it.hasNext(); )
@@ -297,14 +297,14 @@ class InventoryFadeIn
 				continue;
 			}
 
-			final Widget slot = InventorySlots.widget(client, entry.getKey());
+			final Widget slot = InventorySlots.widget(client, items, entry.getKey());
 			if (!(isEquipment(fade) ? slot != null : visible) || now - fade.registered > InventorySlots.REDRAW_TIMEOUT_NANOS)
 			{
 				it.remove();
 			}
-			else if (slot != null && (isEquipment(fade) || slot.getParentId() == InterfaceID.Bankside.ITEMS) && matches(fade, slot))
+			else if (slot != null && (isEquipment(fade) || slot.getParentId() != InterfaceID.Inventory.ITEMS) && matches(fade, slot))
 			{
-				// Redraws of the slots beside the bank and of equipment are not announced, so bind once the slot shows its item
+				// Redraws of the slots beside the bank or equipment stats, and of equipment, are not announced, so bind once the slot shows its item
 				spriteFetched |= acquire(fade, slot);
 			}
 		}

@@ -169,7 +169,7 @@ class InventoryFadeOutOverlay extends Overlay
 		{
 			final Map.Entry<Integer, Ghost> entry = it.next();
 			final Ghost ghost = entry.getValue();
-			final Widget slot = InventorySlots.widget(client, entry.getKey());
+			final Widget slot = InventorySlots.widget(client, items, entry.getKey());
 			if (slot == null || !isLive(ghost, slot, now) || entry.getKey() < InventorySlots.EQUIPMENT_KEY && !inventoryShown)
 			{
 				it.remove();

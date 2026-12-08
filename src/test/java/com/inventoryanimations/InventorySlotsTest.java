@@ -136,18 +136,18 @@ public class InventorySlotsTest
 		final Widget worn = layerWithIcon(InterfaceID.Wornitems.SLOT3, true);
 		final Widget stats = layerWithIcon(InterfaceID.Equipment.SLOT3, true);
 		final Widget bank = layerWithIcon(InterfaceID.Bankmain.WORNSLOT3, true);
-		assertNull(InventorySlots.widget(client, weapon));
+		assertNull(InventorySlots.widget(client, null, weapon));
 
 		when(client.getWidget(InterfaceID.Bankmain.WORNSLOT3).isHidden()).thenReturn(false);
-		assertEquals(bank, InventorySlots.widget(client, weapon));
+		assertEquals(bank, InventorySlots.widget(client, null, weapon));
 		assertTrue(InventorySlots.isActive(client, weapon, bank));
 		assertFalse(InventorySlots.isActive(client, weapon, worn));
 
 		when(client.getWidget(InterfaceID.Equipment.SLOT3).isHidden()).thenReturn(false);
-		assertEquals(stats, InventorySlots.widget(client, weapon));
+		assertEquals(stats, InventorySlots.widget(client, null, weapon));
 
 		when(client.getWidget(InterfaceID.Wornitems.SLOT3).isHidden()).thenReturn(false);
-		assertEquals(worn, InventorySlots.widget(client, weapon));
+		assertEquals(worn, InventorySlots.widget(client, null, weapon));
 	}
 
 	@Test
@@ -162,12 +162,32 @@ public class InventorySlotsTest
 		for (int[] pair : expected)
 		{
 			final Widget icon = layerWithIcon(pair[1], false);
-			assertEquals("slot " + pair[0], icon, InventorySlots.widget(client, InventorySlots.EQUIPMENT_KEY + pair[0]));
+			assertEquals("slot " + pair[0], icon, InventorySlots.widget(client, null, InventorySlots.EQUIPMENT_KEY + pair[0]));
 		}
 		// The slot indices with no widget in any interface are never animated
 		for (int unmapped : new int[]{6, 8, 11})
 		{
-			assertNull(InventorySlots.widget(client, InventorySlots.EQUIPMENT_KEY + unmapped));
+			assertNull(InventorySlots.widget(client, null, InventorySlots.EQUIPMENT_KEY + unmapped));
 		}
+	}
+
+	@Test
+	public void usesTheSlotsBesideTheEquipmentStatsScreenWhileItIsOpen()
+	{
+		final Widget equipmentSide = mock(Widget.class);
+		final Widget slot = slotUnder(InterfaceID.EquipmentSide.ITEMS, 385, false);
+		when(client.getWidget(InterfaceID.Inventory.ITEMS)).thenReturn(inventory);
+		when(client.getWidget(InterfaceID.EquipmentSide.ITEMS)).thenReturn(equipmentSide);
+		when(equipmentSide.getChild(4)).thenReturn(slot);
+
+		assertEquals(equipmentSide, InventorySlots.active(client));
+		assertEquals(slot, InventorySlots.widget(client, InventorySlots.active(client), 4));
+		assertTrue(InventorySlots.isActive(client, 4, slot));
+		assertFalse(InventorySlots.isActive(client, 4, slotUnder(InterfaceID.Inventory.ITEMS, 385, false)));
+		// It is the equipment stats screen being open that moves the slots, not the bank
+		assertFalse(InventorySlots.isBanking(client));
+
+		when(equipmentSide.isHidden()).thenReturn(true);
+		assertEquals(inventory, InventorySlots.active(client));
 	}
 }

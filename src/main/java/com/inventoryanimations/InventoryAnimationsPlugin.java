@@ -191,8 +191,8 @@ public class InventoryAnimationsPlugin extends Plugin
 	@Subscribe
 	public void onWidgetLoaded(WidgetLoaded event)
 	{
-		// The slots on screen are about to move between the inventory and the bank, so nothing under way can be kept
-		if (event.getGroupId() == InterfaceID.BANKSIDE)
+		// The slots on screen are about to move between the inventory and a panel beside it, so nothing under way can be kept
+		if (event.getGroupId() == InterfaceID.BANKSIDE || event.getGroupId() == InterfaceID.EQUIPMENT_SIDE)
 		{
 			clearAnimations();
 		}
@@ -201,7 +201,7 @@ public class InventoryAnimationsPlugin extends Plugin
 	@Subscribe
 	public void onWidgetClosed(WidgetClosed event)
 	{
-		if (event.getGroupId() == InterfaceID.BANKSIDE)
+		if (event.getGroupId() == InterfaceID.BANKSIDE || event.getGroupId() == InterfaceID.EQUIPMENT_SIDE)
 		{
 			clearAnimations();
 		}

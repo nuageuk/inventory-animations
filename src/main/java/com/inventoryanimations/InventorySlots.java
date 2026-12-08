@@ -33,7 +33,7 @@ import net.runelite.api.widgets.Widget;
 /**
  * Finds the slots on screen. Each animated slot has a key: inventory slots use their index, and equipment slots
  * use {@link #EQUIPMENT_KEY} plus their {@link EquipmentInventorySlot} index, so the two never collide.
- * The inventory slots are beside the bank while it is open and in the inventory tab otherwise.
+ * The inventory slots are beside the bank or the equipment stats screen while either is open, and in the inventory tab otherwise.
  */
 final class InventorySlots
 {
@@ -71,21 +71,34 @@ final class InventorySlots
 	{
 	}
 
-	/** Returns the widget holding the slots the player is looking at, or null if there is none. */
+	/** Returns the widget holding the inventory slots the player is looking at, or null if there is none. */
 	static Widget active(Client client)
 	{
-		return isBanking(client) ? client.getWidget(InterfaceID.Bankside.ITEMS) : client.getWidget(InterfaceID.Inventory.ITEMS);
+		return client.getWidget(activeId(client));
+	}
+
+	private static int activeId(Client client)
+	{
+		for (int id : new int[]{InterfaceID.Bankside.ITEMS, InterfaceID.EquipmentSide.ITEMS})
+		{
+			final Widget side = client.getWidget(id);
+			if (side != null && !side.isHidden())
+			{
+				return id;
+			}
+		}
+		return InterfaceID.Inventory.ITEMS;
 	}
 
 	/**
 	 * Returns the widget currently showing the slot with the given key, or null if it is not on screen.
 	 * Of an equipment slot, this is its icon in whichever equipment interface is visible.
+	 * Inventory slots are looked up in the given {@link #active} widget, which lets a caller resolve many slots at once.
 	 */
-	static Widget widget(Client client, int key)
+	static Widget widget(Client client, Widget items, int key)
 	{
 		if (key < EQUIPMENT_KEY)
 		{
-			final Widget items = active(client);
 			return items == null ? null : items.getChild(key);
 		}
 
@@ -117,9 +130,9 @@ final class InventorySlots
 	{
 		if (key >= EQUIPMENT_KEY)
 		{
-			return widget(client, key) == slot;
+			return widget(client, null, key) == slot;
 		}
-		return slot.getParentId() == (isBanking(client) ? InterfaceID.Bankside.ITEMS : InterfaceID.Inventory.ITEMS);
+		return slot.getParentId() == activeId(client);
 	}
 
 	/** Empty inventory slots are hidden, but those beside the bank are instead drawn showing the empty slot item. */

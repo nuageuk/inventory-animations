@@ -1403,4 +1403,24 @@ public class InventoryFadeInTest
 		assertTrue(opacities.get(icon).get() > 250);
 		assertTrue(opacity.get() > 250);
 	}
+
+	@Test
+	public void fadeBesideTheEquipmentStatsScreenBeginsOnceTheSlotShowsItsItem()
+	{
+		final Widget equipmentSide = mock(Widget.class);
+		final Widget side = newSlot(SLOT, OTHER_ITEM, 0);
+		when(side.getParentId()).thenReturn(InterfaceID.EquipmentSide.ITEMS);
+		when(equipmentSide.getChild(SLOT)).thenReturn(side);
+		when(client.getWidget(InterfaceID.EquipmentSide.ITEMS)).thenReturn(equipmentSide);
+		when(items.isHidden()).thenReturn(true);
+		fadeIn.expect(SLOT, ITEM, 0);
+
+		fadeIn.update(MS);
+		verify(side, never()).setOpacity(anyInt());
+
+		// Redraws of these slots are not announced by the inventory script either
+		when(side.getItemId()).thenReturn(ITEM);
+		fadeIn.update(2 * MS);
+		assertEquals(START_OPACITY, opacities.get(side).get());
+	}
 }
