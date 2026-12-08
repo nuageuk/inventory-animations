@@ -95,9 +95,35 @@ abstract class PluginHarness
 		COLOURS.put(SWORD, 0xFFFFFFFF);
 	}
 
-	static Rectangle bounds(int slot)
+	/** How a panel shows a slot with nothing in it. */
+	enum Empty
 	{
-		return new Rectangle(slot % 4 * 40, slot / 4 * 36, 36, 32);
+		/** The inventory tab and the Grand Exchange: the empty slot item, hidden. */
+		HIDDEN_ITEM(6512, true),
+		/** The bank and the deposit box: the empty slot item, shown. */
+		SHOWN_ITEM(6512, false),
+		/** The shop, price checker, death's coffer and equipment stats: no item, shown. */
+		NOTHING(EMPTY_ID, false);
+
+		private final int itemId;
+		private final boolean hidden;
+
+		Empty(int itemId, boolean hidden)
+		{
+			this.itemId = itemId;
+			this.hidden = hidden;
+		}
+	}
+
+	final java.util.List<Integer> openPanels = new java.util.ArrayList<>();
+	FakeSlot[] tabSlots;
+
+	/** Where the slots are drawn, which differs between panels. */
+	int originX;
+
+	Rectangle bounds(int slot)
+	{
+		return new Rectangle(originX + slot % 4 * 40, slot / 4 * 36, 36, 32);
 	}
 
 	static class FakeSlot
@@ -106,14 +132,14 @@ abstract class PluginHarness
 		final AtomicInteger item = new AtomicInteger(EMPTY_ID);
 		final AtomicInteger opacity = new AtomicInteger();
 
-		FakeSlot(int index)
+		FakeSlot(int parentId, int index, Rectangle bounds, Empty empty)
 		{
-			when(widget.getParentId()).thenReturn(InterfaceID.Inventory.ITEMS);
+			when(widget.getParentId()).thenReturn(parentId);
 			when(widget.getIndex()).thenReturn(index);
-			when(widget.getBounds()).thenReturn(bounds(index));
-			when(widget.getItemId()).thenAnswer(invocation -> item.get());
-			when(widget.getItemQuantity()).thenAnswer(invocation -> item.get() == EMPTY_ID ? 0 : 1);
-			when(widget.isHidden()).thenAnswer(invocation -> item.get() == EMPTY_ID);
+			when(widget.getBounds()).thenReturn(bounds);
+			when(widget.getItemId()).thenAnswer(invocation -> item.get() == EMPTY_ID ? empty.itemId : item.get());
+			when(widget.getItemQuantity()).thenAnswer(invocation -> item.get() == EMPTY_ID ? empty == Empty.NOTHING ? 0 : 1 : 1);
+			when(widget.isHidden()).thenAnswer(invocation -> item.get() == EMPTY_ID && empty.hidden);
 			when(widget.getOpacity()).thenAnswer(invocation -> opacity.get());
 			when(widget.setOpacity(anyInt())).thenAnswer(invocation ->
 			{
@@ -132,6 +158,8 @@ abstract class PluginHarness
 	final InventoryAnimationsPlugin plugin = new InventoryAnimationsPlugin();
 	final Widget items = mock(Widget.class);
 	final FakeSlot[] slots = new FakeSlot[8];
+	/** Whether the client announces each redraw, as it does for the inventory tab only. */
+	boolean announcesRedraws = true;
 	final int[] contents = new int[28];
 	int tick = 100;
 
@@ -180,9 +208,10 @@ abstract class PluginHarness
 		when(client.getWidget(InterfaceID.Inventory.ITEMS)).thenReturn(items);
 		for (int i = 0; i < slots.length; i++)
 		{
-			slots[i] = new FakeSlot(i);
+			slots[i] = new FakeSlot(InterfaceID.Inventory.ITEMS, i, bounds(i), Empty.HIDDEN_ITEM);
 			when(items.getChild(i)).thenReturn(slots[i].widget);
 		}
+		tabSlots = slots.clone();
 
 		inject("client", client);
 		inject("clientThread", clientThread);
@@ -239,10 +268,43 @@ abstract class PluginHarness
 			if (contents[i] != before[i] || slots[i].item.get() != contents[i])
 			{
 				slots[i].item.set(contents[i]);
-				when(client.getScriptActiveWidget()).thenReturn(slots[i].widget);
-				plugin.onScriptPostFired(new ScriptPostFired(ScriptID.INVENTORY_DRAWITEM));
+				if (announcesRedraws)
+				{
+					when(client.getScriptActiveWidget()).thenReturn(slots[i].widget);
+					plugin.onScriptPostFired(new ScriptPostFired(ScriptID.INVENTORY_DRAWITEM));
+				}
 			}
 		}
+	}
+
+	/** Puts the inventory in a panel in place of the tab, which is then hidden, with its slots as the player already holds them. */
+	Widget open(int panelId, Empty empty, int x, boolean announced)
+	{
+		final Widget panel = mock(Widget.class);
+		openPanels.add(panelId);
+		when(panel.isHidden()).thenReturn(false);
+		when(client.getWidget(panelId)).thenReturn(panel);
+		when(items.isHidden()).thenReturn(true);
+		originX = x;
+		announcesRedraws = announced;
+		for (int i = 0; i < slots.length; i++)
+		{
+			slots[i] = new FakeSlot(panelId, i, bounds(i), empty);
+			slots[i].item.set(contents[i]);
+			when(panel.getChild(i)).thenReturn(slots[i].widget);
+		}
+		return panel;
+	}
+
+	/** Takes every panel away, so the inventory tab is the one shown again. */
+	void closePanels()
+	{
+		openPanels.forEach(id -> when(client.getWidget((int) id)).thenReturn(null));
+		openPanels.clear();
+		when(items.isHidden()).thenReturn(false);
+		originX = 0;
+		announcesRedraws = true;
+		System.arraycopy(tabSlots, 0, slots, 0, slots.length);
 	}
 
 	/** Shows what the client has drawn in a slot before the container says so, as when it has already moved an item there. */
@@ -277,7 +339,7 @@ abstract class PluginHarness
 		return canvas;
 	}
 
-	static int centre(BufferedImage canvas, int slot)
+	int centre(BufferedImage canvas, int slot)
 	{
 		final Rectangle bounds = bounds(slot);
 		return canvas.getRGB(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);

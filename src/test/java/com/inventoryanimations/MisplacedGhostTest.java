@@ -39,7 +39,7 @@ public class MisplacedGhostTest extends PluginHarness
 {
 	private static final int WHITE = 0xFFFFFFFF;
 
-	private static void assertGhostAt(BufferedImage canvas, int slot)
+	private void assertGhostAt(BufferedImage canvas, int slot)
 	{
 		assertEquals("the ghost is drawn in slot " + slot, WHITE, centre(canvas, slot));
 	}

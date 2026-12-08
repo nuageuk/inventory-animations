@@ -165,14 +165,15 @@ public class InventoryAnimationsPlugin extends Plugin
 	public void onMenuOptionClicked(MenuOptionClicked event)
 	{
 		// A click is only a request, which the server may refuse, so it is not acted on until the slot changes.
-		// Anything else done to that slot since, or anywhere in the bank, means a later change may not be the click's doing
+		// Anything else done to that slot since, or anywhere in the bank or deposit box, means a later change may not be the click's doing
 		final int widget = event.getParam1();
 		final int group = WidgetUtil.componentToInterface(widget);
-		if (group == InterfaceID.BANKMAIN || group == InterfaceID.BANKSIDE && widget != InterfaceID.Bankside.ITEMS)
+		if (group == InterfaceID.BANKMAIN || group == InterfaceID.BANKSIDE && widget != InterfaceID.Bankside.ITEMS
+			|| group == InterfaceID.BANK_DEPOSITBOX && widget != InterfaceID.BankDepositbox.INVENTORY)
 		{
 			consumptions.clear();
 		}
-		else if (widget == InterfaceID.Bankside.ITEMS)
+		else if (InventorySlots.isSideInventory(widget))
 		{
 			consumptions.remove(event.getParam0());
 		}
@@ -195,7 +196,7 @@ public class InventoryAnimationsPlugin extends Plugin
 	public void onWidgetLoaded(WidgetLoaded event)
 	{
 		// The slots on screen are about to move between the inventory and a panel beside it, so nothing under way can be kept
-		if (event.getGroupId() == InterfaceID.BANKSIDE || event.getGroupId() == InterfaceID.EQUIPMENT_SIDE)
+		if (InventorySlots.isSideInventoryGroup(event.getGroupId()))
 		{
 			clearAnimations();
 		}
@@ -204,7 +205,7 @@ public class InventoryAnimationsPlugin extends Plugin
 	@Subscribe
 	public void onWidgetClosed(WidgetClosed event)
 	{
-		if (event.getGroupId() == InterfaceID.BANKSIDE || event.getGroupId() == InterfaceID.EQUIPMENT_SIDE)
+		if (InventorySlots.isSideInventoryGroup(event.getGroupId()))
 		{
 			clearAnimations();
 		}
