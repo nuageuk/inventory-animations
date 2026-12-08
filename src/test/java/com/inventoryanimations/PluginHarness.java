@@ -112,6 +112,7 @@ abstract class PluginHarness
 			when(widget.getIndex()).thenReturn(index);
 			when(widget.getBounds()).thenReturn(bounds(index));
 			when(widget.getItemId()).thenAnswer(invocation -> item.get());
+			when(widget.getItemQuantity()).thenAnswer(invocation -> item.get() == EMPTY_ID ? 0 : 1);
 			when(widget.isHidden()).thenAnswer(invocation -> item.get() == EMPTY_ID);
 			when(widget.getOpacity()).thenAnswer(invocation -> opacity.get());
 			when(widget.setOpacity(anyInt())).thenAnswer(invocation ->

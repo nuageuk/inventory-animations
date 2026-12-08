@@ -42,6 +42,7 @@ import net.runelite.api.events.MenuOptionClicked;
 import net.runelite.api.events.ScriptPostFired;
 import net.runelite.api.events.WidgetClosed;
 import net.runelite.api.events.WidgetLoaded;
+import net.runelite.api.widgets.Widget;
 import net.runelite.api.widgets.WidgetUtil;
 import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.gameval.InventoryID;
@@ -261,7 +262,16 @@ public class InventoryAnimationsPlugin extends Plugin
 			}
 			else if (changes.removed.containsKey(slot))
 			{
-				fadeOut.add(key, changes.removed.get(slot), now);
+				final int seenAt = equipment ? slot : seenAt(slot, changes.removed.get(slot), items);
+				if (seenAt != slot && seenAt != -1)
+				{
+					fadeOut.cancel(seenAt);
+					fadeIn.cancel(seenAt);
+				}
+				if (seenAt != -1)
+				{
+					fadeOut.add(base + seenAt, changes.removed.get(slot), now);
+				}
 			}
 
 			if (appeared && kind == null)
@@ -271,6 +281,37 @@ public class InventoryAnimationsPlugin extends Plugin
 		}
 		changes.increased.forEach(slot -> fadeIn.pulse(base + slot, items[slot], true, now));
 		changes.decreased.forEach(slot -> fadeIn.pulse(base + slot, items[slot], false, now));
+	}
+
+	/**
+	 * The slot an item that the container has removed from the given slot was last seen in, or -1 if that cannot be told.
+	 * The client may already have moved the item on screen, so that the container's move and removal reach the plugin as one removal,
+	 * and a ghost drawn there would leave a copy at a slot the item was not in. The slots are only read as the player last saw them;
+	 * the container is still what decides that the item has gone.
+	 */
+	private int seenAt(int slot, Item removed, Item[] items)
+	{
+		final Widget widgets = InventorySlots.active(client);
+		final Widget shown = widgets == null ? null : InventorySlots.widget(client, widgets, slot);
+		if (shown == null || shown.getItemId() == removed.getId())
+		{
+			return slot;
+		}
+
+		int found = -1;
+		for (int other = 0; other < items.length; other++)
+		{
+			final Widget candidate = other == slot || items[other].getId() != -1 ? null : InventorySlots.widget(client, widgets, other);
+			if (candidate != null && candidate.getItemId() == removed.getId() && candidate.getItemQuantity() == removed.getQuantity())
+			{
+				if (found != -1)
+				{
+					return -1;
+				}
+				found = other;
+			}
+		}
+		return found == -1 ? slot : found;
 	}
 
 	/** The item each slot with an eat or drink click still waiting is expected to have held, so that its replacement is not taken for a move. */
