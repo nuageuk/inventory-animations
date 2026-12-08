@@ -44,6 +44,8 @@ public class InventoryScaleInOverlayTest
 {
 	private static final int RED = 0xFFFF0000;
 	private static final int BLUE = 0xFF0000FF;
+	private static final int INVENTORY = InterfaceID.Inventory.ITEMS;
+	private static final int BANKSIDE = InterfaceID.Bankside.ITEMS;
 
 	private final Client client = mock(Client.class);
 	private final InventoryScaleInOverlay overlay = new InventoryScaleInOverlay(client, mock(ItemManager.class));
@@ -78,14 +80,12 @@ public class InventoryScaleInOverlayTest
 		return widget;
 	}
 
-	@Test
-	public void isDrawnAfterBothInventoryInterfaces()
+	private static Overlay hookedAfter(int interfaceId)
 	{
-		final Overlay expected = new Overlay()
+		return new Overlay()
 		{
 			{
-				drawAfterInterface(InterfaceID.INVENTORY);
-				drawAfterInterface(InterfaceID.BANKSIDE);
+				drawAfterInterface(interfaceId);
 			}
 
 			@Override
@@ -94,8 +94,14 @@ public class InventoryScaleInOverlayTest
 				return null;
 			}
 		};
+	}
 
-		assertEquals(expected.getDrawHooks(), overlay.getDrawHooks());
+	@Test
+	public void eachInterfaceHasItsOwnOverlayDrawnAfterOnlyThatInterface()
+	{
+		assertEquals(2, overlay.overlays().size());
+		assertEquals(hookedAfter(InterfaceID.INVENTORY).getDrawHooks(), overlay.overlays().get(0).getDrawHooks());
+		assertEquals(hookedAfter(InterfaceID.BANKSIDE).getDrawHooks(), overlay.overlays().get(1).getDrawHooks());
 	}
 
 	@Test
@@ -104,7 +110,7 @@ public class InventoryScaleInOverlayTest
 		overlay.show(slot(12, 10), solid(RED), 0.9f, 1f);
 		overlay.show(slot(14, 110), solid(BLUE), 0.9f, 1f);
 
-		overlay.render(graphics);
+		overlay.draw(graphics, INVENTORY);
 
 		assertEquals(RED, canvas.getRGB(28, 20));
 		assertEquals(BLUE, canvas.getRGB(128, 20));
@@ -117,7 +123,7 @@ public class InventoryScaleInOverlayTest
 		overlay.show(slot(14, 110), solid(RED), 0.9f, 1f);
 		overlay.show(slot(12, 10), solid(BLUE), 0.9f, 1f);
 
-		overlay.render(graphics);
+		overlay.draw(graphics, INVENTORY);
 
 		assertEquals(BLUE, canvas.getRGB(28, 20));
 		assertEquals(RED, canvas.getRGB(128, 20));
@@ -129,13 +135,13 @@ public class InventoryScaleInOverlayTest
 		overlay.show(slot(12, 10), solid(RED), 0.9f, 1f);
 		overlay.show(slot(14, 110), solid(BLUE), 0.9f, 1f);
 
-		overlay.render(graphics);
+		overlay.draw(graphics, INVENTORY);
 		overlay.show(slot(12, 10), solid(RED), 0.9f, 1f);
 		overlay.show(slot(14, 110), solid(BLUE), 0.9f, 1f);
-		overlay.render(graphics);
+		overlay.draw(graphics, INVENTORY);
 		overlay.remove(12);
 		overlay.show(slot(14, 110), solid(BLUE), 0.9f, 1f);
-		overlay.render(graphics);
+		overlay.draw(graphics, INVENTORY);
 
 		assertEquals(BLUE, canvas.getRGB(128, 20));
 	}
@@ -145,57 +151,59 @@ public class InventoryScaleInOverlayTest
 		return canvas.getRGB(x, 20) >>> 24;
 	}
 
-	@Test
-	public void drawingTheSameFrameTwiceAddsNothing()
+	private void openBank()
 	{
-		// Both inventory hooks can fire in one frame; a half transparent sprite must not be composited twice
-		overlay.show(slot(12, 10), solid(RED), 1f, 0.5f);
-		overlay.render(graphics);
-		final int once = alphaAt(28);
+		when(client.getWidget(InterfaceID.Bankside.ITEMS)).thenReturn(mock(Widget.class));
+	}
 
-		overlay.render(graphics);
-
-		assertEquals(128, once, 1);
-		assertEquals(once, alphaAt(28));
+	/** The client draws the interfaces in either order, and each hook is called once in the frame. */
+	private void drawFrame(int first, int second)
+	{
+		overlay.draw(graphics, first);
+		overlay.draw(graphics, second);
 	}
 
 	@Test
-	public void drawsAgainOnceShownForTheNextFrame()
+	public void aSlotIsCompositedOnceWhicheverInterfaceIsDrawnFirst()
 	{
-		overlay.show(slot(12, 10), solid(RED), 1f, 0.5f);
-		overlay.render(graphics);
-		overlay.show(slot(12, 10), solid(RED), 1f, 0.5f);
+		openBank();
+		overlay.show(slot(14, 110, BANKSIDE), solid(RED), 1f, 0.5f);
 
-		overlay.render(graphics);
+		drawFrame(INVENTORY, BANKSIDE);
+		final int bankLast = alphaAt(128);
+		canvas.setRGB(128, 20, 0);
+		drawFrame(BANKSIDE, INVENTORY);
 
-		// A second frame composites over the first, as every frame does over the one before in the client's buffer
-		assertEquals(192, alphaAt(28), 1);
+		// Each is the 50% of a single draw, not the 75% of two
+		assertEquals(128, bankLast, 1);
+		assertEquals(bankLast, alphaAt(128));
 	}
 
 	@Test
-	public void doesNotDrawAnEntryThatWasNotShownThisFrame()
+	public void onlyTheInterfaceOnScreenDrawsItsSlots()
 	{
-		overlay.show(slot(12, 10), solid(RED), 0.9f, 1f);
-		overlay.render(graphics);
+		overlay.show(slot(12, 10, INVENTORY), solid(RED), 1f, 1f);
+		overlay.show(slot(14, 110, BANKSIDE), solid(BLUE), 1f, 1f);
+
+		drawFrame(BANKSIDE, INVENTORY);
+		assertEquals(RED, canvas.getRGB(28, 20));
+		assertEquals(0, alphaAt(128));
+
+		// The bank opens, so the slots beside it replace the inventory's
 		canvas.setRGB(28, 20, 0);
-
-		overlay.render(graphics);
-
-		assertEquals(0, alphaAt(28));
-	}
-
-	@Test
-	public void drawsOnlySlotsOfTheInventoryOnScreen()
-	{
-		final Widget bankside = mock(Widget.class);
-		when(client.getWidget(InterfaceID.Bankside.ITEMS)).thenReturn(bankside);
-		overlay.show(slot(12, 10, InterfaceID.Inventory.ITEMS), solid(RED), 0.9f, 1f);
-		overlay.show(slot(14, 110, InterfaceID.Bankside.ITEMS), solid(BLUE), 0.9f, 1f);
-
-		overlay.render(graphics);
+		openBank();
+		drawFrame(INVENTORY, BANKSIDE);
 
 		assertEquals(0, alphaAt(28));
 		assertEquals(BLUE, canvas.getRGB(128, 20));
+
+		// The bank closes again
+		canvas.setRGB(128, 20, 0);
+		when(client.getWidget(InterfaceID.Bankside.ITEMS)).thenReturn(null);
+		drawFrame(BANKSIDE, INVENTORY);
+
+		assertEquals(RED, canvas.getRGB(28, 20));
+		assertEquals(0, alphaAt(128));
 	}
 
 	@Test
@@ -205,7 +213,7 @@ public class InventoryScaleInOverlayTest
 		when(hidden.isHidden()).thenReturn(true);
 		overlay.show(hidden, solid(RED), 0.9f, 1f);
 
-		overlay.render(graphics);
+		overlay.draw(graphics, INVENTORY);
 
 		assertTrue(alphaAt(28) == 0);
 	}

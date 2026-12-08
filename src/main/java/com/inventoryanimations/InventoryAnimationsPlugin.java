@@ -85,8 +85,8 @@ public class InventoryAnimationsPlugin extends Plugin
 	protected void startUp()
 	{
 		fadeIn = new InventoryFadeIn(client, config, scaleIn);
-		overlayManager.add(fadeOut);
-		overlayManager.add(scaleIn);
+		fadeOut.overlays().forEach(overlayManager::add);
+		scaleIn.overlays().forEach(overlayManager::add);
 		// Seed the baseline so enabling the plugin mid-session does not animate the whole inventory
 		clientThread.invoke(() ->
 		{
@@ -101,8 +101,8 @@ public class InventoryAnimationsPlugin extends Plugin
 	@Override
 	protected void shutDown()
 	{
-		overlayManager.remove(fadeOut);
-		overlayManager.remove(scaleIn);
+		fadeOut.overlays().forEach(overlayManager::remove);
+		scaleIn.overlays().forEach(overlayManager::remove);
 		clientThread.invoke(() ->
 		{
 			tracker.reset();
@@ -183,7 +183,6 @@ public class InventoryAnimationsPlugin extends Plugin
 	@Subscribe
 	public void onBeforeRender(BeforeRender event)
 	{
-		fadeOut.beginFrame();
 		fadeIn.update(System.nanoTime());
 	}
 

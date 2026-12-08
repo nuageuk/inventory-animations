@@ -25,30 +25,27 @@
  */
 package com.inventoryanimations;
 
-import java.awt.Dimension;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.util.HashMap;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import javax.inject.Inject;
 import net.runelite.api.Client;
 import net.runelite.api.Item;
-import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.widgets.Widget;
 import net.runelite.client.game.ItemManager;
 import net.runelite.client.ui.overlay.Overlay;
-import net.runelite.client.ui.overlay.OverlayLayer;
-import net.runelite.client.ui.overlay.OverlayPosition;
 
 /**
  * Draws a fading and shrinking copy of an item that has just left the inventory over its now empty slot.
  * The ghost never covers a slot that holds an item, and never reacts to input.
- * The client may draw both inventory interfaces in a frame, but the ghosts are drawn only once per frame.
+ * The overlay of whichever inventory interface is on screen draws the ghosts, so that they are drawn once per frame.
  * Must be used from the client thread.
  */
-class InventoryFadeOutOverlay extends Overlay
+class InventoryFadeOutOverlay
 {
 	/** How long to wait for a slot to be redrawn as empty before giving up on its pending ghost. */
 	static final long PENDING_TIMEOUT_NANOS = 1_000_000_000L;
@@ -85,7 +82,7 @@ class InventoryFadeOutOverlay extends Overlay
 	private final ItemManager itemManager;
 	private final InventoryAnimationsConfig config;
 	private final Map<Integer, Ghost> ghosts = new HashMap<>();
-	private boolean drawnThisFrame;
+	private final List<Overlay> overlays = InterfaceOverlay.forInventories("InventoryFadeOut", this::draw);
 
 	@Inject
 	InventoryFadeOutOverlay(Client client, ItemManager itemManager, InventoryAnimationsConfig config)
@@ -93,10 +90,12 @@ class InventoryFadeOutOverlay extends Overlay
 		this.client = client;
 		this.itemManager = itemManager;
 		this.config = config;
-		setPosition(OverlayPosition.DYNAMIC);
-		setLayer(OverlayLayer.MANUAL);
-		drawAfterInterface(InterfaceID.INVENTORY);
-		drawAfterInterface(InterfaceID.BANKSIDE);
+	}
+
+	/** The overlays to register, one for each inventory interface. */
+	List<Overlay> overlays()
+	{
+		return overlays;
 	}
 
 	/** Registers a ghost for an item that has just left a slot; it is drawn once the slot is redrawn empty. */
@@ -126,21 +125,14 @@ class InventoryFadeOutOverlay extends Overlay
 		ghosts.clear();
 	}
 
-	/** Call at the start of each frame, so that the ghosts are drawn again. */
-	void beginFrame()
+	/** Draws the ghosts if the container is the one the player is looking at. */
+	void draw(Graphics2D graphics, int container)
 	{
-		drawnThisFrame = false;
-	}
-
-	@Override
-	public Dimension render(Graphics2D graphics)
-	{
-		if (!drawnThisFrame)
+		final Widget items = InventorySlots.active(client);
+		if (items != null && items.getId() == container)
 		{
-			drawnThisFrame = true;
 			render(graphics, System.nanoTime());
 		}
-		return null;
 	}
 
 	void render(Graphics2D graphics, long now)

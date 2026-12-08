@@ -84,6 +84,7 @@ public class InventoryFadeOutOverlayTest
 		doReturn(Easing.LINEAR).when(config).easing();
 		when(graphics.create()).thenReturn(graphics);
 		when(client.getWidget(InterfaceID.Inventory.ITEMS)).thenReturn(items);
+		when(items.getId()).thenReturn(InterfaceID.Inventory.ITEMS);
 		when(items.getChild(SLOT)).thenReturn(slot);
 		when(slot.getBounds()).thenReturn(new Rectangle(40, 60, 36, 32));
 		when(slot.isHidden()).thenReturn(true);
@@ -166,7 +167,7 @@ public class InventoryFadeOutOverlayTest
 		assertBothGhostsAreDrawn(9, SHARK.getId(), SLOT, 379);
 	}
 
-	/** Draws a half transparent ghost through the overlay's draw hook onto a real canvas. */
+	/** Registers a half transparent ghost, and returns a real canvas to draw it on. */
 	private BufferedImage halfTransparentGhostCanvas()
 	{
 		doReturn(50).when(config).fadeOutVisibility();
@@ -176,43 +177,13 @@ public class InventoryFadeOutOverlayTest
 		return new BufferedImage(300, 120, BufferedImage.TYPE_INT_ARGB);
 	}
 
-	@Test
-	public void drawingTheSameFrameTwiceAddsNothing()
-	{
-		final BufferedImage canvas = halfTransparentGhostCanvas();
-		final Graphics2D real = canvas.createGraphics();
-		overlay.beginFrame();
-
-		overlay.render(real);
-		final int once = canvas.getRGB(58, 76) >>> 24;
-		overlay.render(real);
-
-		// Both inventory hooks can fire in one frame, which must not composite the ghost twice
-		assertEquals(128, once, 2);
-		assertEquals(once, canvas.getRGB(58, 76) >>> 24);
-	}
-
-	@Test
-	public void drawsAgainInTheNextFrame()
-	{
-		final BufferedImage canvas = halfTransparentGhostCanvas();
-		final Graphics2D real = canvas.createGraphics();
-		overlay.beginFrame();
-		overlay.render(real);
-		final int once = canvas.getRGB(58, 76) >>> 24;
-
-		overlay.beginFrame();
-		overlay.render(real);
-
-		assertTrue(canvas.getRGB(58, 76) >>> 24 > once);
-	}
-
 	/** Opens the bank, whose neighbouring slots show the empty slot item rather than being hidden. */
 	private Widget openBank(int shownItemId)
 	{
 		final Widget bankside = mock(Widget.class);
 		final Widget side = mock(Widget.class);
 		when(client.getWidget(InterfaceID.Bankside.ITEMS)).thenReturn(bankside);
+		when(bankside.getId()).thenReturn(InterfaceID.Bankside.ITEMS);
 		when(bankside.getChild(SLOT)).thenReturn(side);
 		when(side.getBounds()).thenReturn(new Rectangle(40, 60, 36, 32));
 		when(side.isHidden()).thenReturn(false);
@@ -262,14 +233,12 @@ public class InventoryFadeOutOverlayTest
 		verify(slot, never()).getBounds();
 	}
 
-	@Test
-	public void isDrawnAfterBothInventoryInterfaces()
+	private static Overlay hookedAfter(int interfaceId)
 	{
-		final Overlay expected = new Overlay()
+		return new Overlay()
 		{
 			{
-				drawAfterInterface(InterfaceID.INVENTORY);
-				drawAfterInterface(InterfaceID.BANKSIDE);
+				drawAfterInterface(interfaceId);
 			}
 
 			@Override
@@ -278,8 +247,68 @@ public class InventoryFadeOutOverlayTest
 				return null;
 			}
 		};
+	}
 
-		assertEquals(expected.getDrawHooks(), overlay.getDrawHooks());
+	@Test
+	public void eachInterfaceHasItsOwnOverlayDrawnAfterOnlyThatInterface()
+	{
+		assertEquals(2, overlay.overlays().size());
+		assertEquals(hookedAfter(InterfaceID.INVENTORY).getDrawHooks(), overlay.overlays().get(0).getDrawHooks());
+		assertEquals(hookedAfter(InterfaceID.BANKSIDE).getDrawHooks(), overlay.overlays().get(1).getDrawHooks());
+	}
+
+	private static final int INVENTORY = InterfaceID.Inventory.ITEMS;
+	private static final int BANKSIDE = InterfaceID.Bankside.ITEMS;
+
+	private static int alphaAt(BufferedImage canvas, int x)
+	{
+		return canvas.getRGB(x, 76) >>> 24;
+	}
+
+	private void assertGhostIsCompositedOnceInFrame(int first, int second)
+	{
+		overlay.clear();
+		openBank(6512);
+		final BufferedImage canvas = halfTransparentGhostCanvas();
+		final Graphics2D real = canvas.createGraphics();
+
+		overlay.draw(real, first);
+		overlay.draw(real, second);
+
+		// A single draw at half alpha, not two compositing to three quarters
+		assertEquals(128, alphaAt(canvas, 58), 3);
+	}
+
+	@Test
+	public void ghostIsCompositedOnceWhicheverInterfaceIsDrawnFirst()
+	{
+		assertGhostIsCompositedOnceInFrame(INVENTORY, BANKSIDE);
+		assertGhostIsCompositedOnceInFrame(BANKSIDE, INVENTORY);
+	}
+
+	@Test
+	public void onlyTheInterfaceOnScreenDrawsTheGhost()
+	{
+		final BufferedImage canvas = halfTransparentGhostCanvas();
+		final Graphics2D real = canvas.createGraphics();
+
+		// Beside no bank, the inventory's own overlay draws the ghost over its hidden empty slot
+		overlay.draw(real, BANKSIDE);
+		assertEquals(0, alphaAt(canvas, 58));
+		overlay.draw(real, INVENTORY);
+		assertEquals(128, alphaAt(canvas, 58), 3);
+
+		// The bank opens, and only the overlay of the slots beside it draws, over the slot showing the empty slot item
+		overlay.clear();
+		final Widget side = openBank(6512);
+		when(side.getBounds()).thenReturn(new Rectangle(140, 60, 36, 32));
+		final BufferedImage bankCanvas = halfTransparentGhostCanvas();
+		final Graphics2D bankReal = bankCanvas.createGraphics();
+		overlay.draw(bankReal, INVENTORY);
+		assertEquals(0, alphaAt(bankCanvas, 58));
+		assertEquals(0, alphaAt(bankCanvas, 158));
+		overlay.draw(bankReal, BANKSIDE);
+		assertEquals(128, alphaAt(bankCanvas, 158), 3);
 	}
 
 	@Test

@@ -25,29 +25,25 @@
  */
 package com.inventoryanimations;
 
-import java.awt.Dimension;
 import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import javax.inject.Inject;
 import net.runelite.api.Client;
-import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.widgets.Widget;
 import net.runelite.client.game.ItemManager;
 import net.runelite.client.ui.overlay.Overlay;
-import net.runelite.client.ui.overlay.OverlayLayer;
-import net.runelite.client.ui.overlay.OverlayPosition;
 
 /**
  * Draws a scaled copy of an item over a slot whose native sprite is being held invisible.
  * It only draws what {@link InventoryFadeIn} tells it to, so the two can never disagree about whether
- * the item is on screen. Each entry is drawn once per {@link #show}, however many times the client
- * draws the inventory interfaces in a frame, and only while its slot is on screen.
- * The slot widget itself is never resized or moved.
+ * the item is on screen. Each slot is drawn by the overlay of the interface it belongs to, and only while
+ * that interface is the one on screen. The slot widget itself is never resized or moved.
  * Must be used from the client thread.
  */
-class InventoryScaleInOverlay extends Overlay
+class InventoryScaleInOverlay
 {
 	private static class Scaled
 	{
@@ -55,23 +51,24 @@ class InventoryScaleInOverlay extends Overlay
 		private BufferedImage sprite;
 		private float scale;
 		private float alpha;
-		/** Set by {@link #show} and cleared once drawn, so that a repeated draw of the same frame adds nothing. */
-		private boolean undrawn;
 	}
 
 	private final Client client;
 	private final ItemManager itemManager;
 	private final Map<Integer, Scaled> scaled = new HashMap<>();
+	private final List<Overlay> overlays = InterfaceOverlay.forInventories("InventoryScaleIn", this::draw);
 
 	@Inject
 	InventoryScaleInOverlay(Client client, ItemManager itemManager)
 	{
 		this.client = client;
 		this.itemManager = itemManager;
-		setPosition(OverlayPosition.DYNAMIC);
-		setLayer(OverlayLayer.MANUAL);
-		drawAfterInterface(InterfaceID.INVENTORY);
-		drawAfterInterface(InterfaceID.BANKSIDE);
+	}
+
+	/** The overlays to register, one for each inventory interface. */
+	List<Overlay> overlays()
+	{
+		return overlays;
 	}
 
 	/** Returns the sprite for the slot's current contents, or null if it has not been drawn yet. */
@@ -100,7 +97,6 @@ class InventoryScaleInOverlay extends Overlay
 		entry.sprite = sprite;
 		entry.scale = scale;
 		entry.alpha = alpha;
-		entry.undrawn = true;
 	}
 
 	void remove(int slot)
@@ -108,25 +104,17 @@ class InventoryScaleInOverlay extends Overlay
 		scaled.remove(slot);
 	}
 
-	@Override
-	public Dimension render(Graphics2D graphics)
+	void draw(Graphics2D graphics, int container)
 	{
-		if (scaled.isEmpty())
-		{
-			return null;
-		}
-
 		for (Scaled entry : scaled.values())
 		{
-			// The hidden inventory's draw hook runs beside the bank too, and its slots are not the ones on screen
-			if (!entry.undrawn || !InventorySlots.isActive(client, entry.slot) || entry.slot.isHidden())
+			// Only the slots of the interface being drawn, and only if that is the inventory the player is looking at
+			if (entry.slot.getParentId() != container || !InventorySlots.isActive(client, entry.slot) || entry.slot.isHidden())
 			{
 				continue;
 			}
 
-			entry.undrawn = false;
 			SlotSprite.draw(graphics, entry.sprite, entry.slot.getBounds(), entry.scale, entry.alpha);
 		}
-		return null;
 	}
 }
