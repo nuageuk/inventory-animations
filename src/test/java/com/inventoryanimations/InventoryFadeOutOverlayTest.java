@@ -541,21 +541,92 @@ public class InventoryFadeOutOverlayTest
 		assertEquals(0, canvasAt(T0 + 2 * MS).getRGB(58, 76));
 	}
 
+	/** A small diamond with a transparent border, offset within the usual sprite size, as many food sprites are. */
+	private static AsyncBufferedImage diamond()
+	{
+		final AsyncBufferedImage image = new AsyncBufferedImage(mock(ClientThread.class), 36, 32, BufferedImage.TYPE_INT_ARGB);
+		for (int y = 0; y < 32; y++)
+		{
+			for (int x = 0; x < 36; x++)
+			{
+				if (Math.abs(x - 12) + Math.abs(y - 18) <= 8)
+				{
+					image.setRGB(x, y, RED);
+				}
+			}
+		}
+		return image;
+	}
+
+	private static int opaquePixels(BufferedImage canvas)
+	{
+		int count = 0;
+		for (int y = 0; y < canvas.getHeight(); y++)
+		{
+			for (int x = 0; x < canvas.getWidth(); x++)
+			{
+				count += canvas.getRGB(x, y) >>> 24 != 0 ? 1 : 0;
+			}
+		}
+		return count;
+	}
+
 	@Test
-	public void eatenGhostLosesBitesProgressivelyThenFades()
+	public void eachBiteTakesVisiblePixelsOutOfAnIrregularSmallSprite()
 	{
 		doReturn(Easing.LINEAR).when(config).easing();
-		when(itemManager.getImage(anyInt(), anyInt(), anyBoolean())).thenReturn(solid(RED));
+		when(itemManager.getImage(anyInt(), anyInt(), anyBoolean())).thenReturn(diamond());
 		overlay.addEaten(SLOT, SHARK, T0);
 		final long duration = 2 * DURATION_NANOS;
-		// The first bite is out of the upper right corner of the slot, and the sprite is whole before it
-		final int bitten = canvasAt(T0).getRGB(40 + 29, 60 + 6);
-		assertEquals(RED, bitten);
-		assertEquals(0, canvasAt(T0 + duration / 4 + MS).getRGB(40 + 29, 60 + 6));
-		assertEquals(RED, canvasAt(T0 + duration / 4 + 2 * MS).getRGB(40 + 18, 60 + 16));
-		// The second bite takes the left, and the third the bottom
-		assertEquals(0, canvasAt(T0 + duration / 2 + MS).getRGB(40 + 5, 60 + 13));
-		assertEquals(0, canvasAt(T0 + duration * 3 / 4 + MS).getRGB(40 + 21, 60 + 27));
+
+		final int whole = opaquePixels(canvasAt(T0));
+		final int one = opaquePixels(canvasAt(T0 + duration / 4 + MS));
+		final int two = opaquePixels(canvasAt(T0 + duration / 2 + MS));
+		final int three = opaquePixels(canvasAt(T0 + duration * 3 / 4 + MS));
+
+		assertTrue("whole sprite is drawn", whole > 100);
+		assertTrue("first bite " + one + " of " + whole, one < whole);
+		assertTrue("second bite", two < one);
+		assertTrue("third bite", three < two);
+		assertTrue("most of it is left to fade", three > whole / 4);
+	}
+
+	@Test
+	public void bitesNeverDrawOutsideTheSprite()
+	{
+		doReturn(Easing.LINEAR).when(config).easing();
+		when(itemManager.getImage(anyInt(), anyInt(), anyBoolean())).thenReturn(diamond());
+		overlay.addEaten(SLOT, SHARK, T0);
+
+		final BufferedImage canvas = canvasAt(T0 + 3 * DURATION_NANOS / 2 - MS);
+
+		for (int y = 0; y < canvas.getHeight(); y++)
+		{
+			for (int x = 0; x < canvas.getWidth(); x++)
+			{
+				if (canvas.getRGB(x, y) != 0)
+				{
+					// The diamond is centred on (12, 18) of the slot at (40, 60)
+					assertTrue("(" + x + "," + y + ")", Math.abs(x - 40 - 12) + Math.abs(y - 60 - 18) <= 8);
+				}
+			}
+		}
+	}
+
+	@Test
+	public void biteWaitsForASpriteThatIsStillLoading()
+	{
+		doReturn(Easing.LINEAR).when(config).easing();
+		final AsyncBufferedImage loading = new AsyncBufferedImage(mock(ClientThread.class), 36, 32, BufferedImage.TYPE_INT_ARGB);
+		when(itemManager.getImage(anyInt(), anyInt(), anyBoolean())).thenReturn(loading);
+		overlay.addEaten(SLOT, SHARK, T0);
+		final long duration = 2 * DURATION_NANOS;
+		assertEquals(0, opaquePixels(canvasAt(T0)));
+
+		// Once it arrives, the bites are taken from what was drawn
+		when(itemManager.getImage(anyInt(), anyInt(), anyBoolean())).thenReturn(diamond());
+		final int whole = opaquePixels(canvasAt(T0 + MS));
+		assertTrue(opaquePixels(canvasAt(T0 + duration / 2 + MS)) < whole);
 	}
 
 	@Test
