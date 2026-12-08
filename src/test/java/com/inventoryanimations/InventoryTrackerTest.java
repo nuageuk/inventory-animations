@@ -318,4 +318,16 @@ public class InventoryTrackerTest
 		final InventoryTracker.Changes changes = tracker.update(inventory(HALF_PIE, 1, 7, 1, -1, 0), claims);
 		assertEquals(Arrays.asList(0, 1), changes.appeared);
 	}
+
+	@Test
+	public void twoReplacedSlotsThatSwapTheirItemsAreMoves()
+	{
+		tracker.update(inventory(PIE, 1, HALF_PIE, 1, -1, 0));
+		final java.util.Map<Integer, Integer> claims = new java.util.HashMap<>();
+		claims.put(0, PIE);
+		claims.put(1, HALF_PIE);
+		final InventoryTracker.Changes changes = tracker.update(inventory(HALF_PIE, 1, PIE, 1, -1, 0), claims);
+		assertTrue(changes.appeared.isEmpty());
+		assertTrue(changes.removed.isEmpty());
+	}
 }

@@ -144,13 +144,11 @@ class InventoryTracker
 				candidates.add(slot);
 			}
 		}
-		final List<Integer> replacedInPlace = new ArrayList<>();
-		for (int slot : candidates)
+		final List<Integer> replacedInPlace = new ArrayList<>(candidates);
+		boolean dropped = true;
+		while (dropped)
 		{
-			if (!arrivedElsewhere(arrived, candidates, slot, newIds, newQuantities))
-			{
-				replacedInPlace.add(slot);
-			}
+			dropped = replacedInPlace.removeIf(slot -> isMove(arrived, replacedInPlace, slot, newIds, newQuantities));
 		}
 		for (int slot : replacedInPlace)
 		{
@@ -186,14 +184,33 @@ class InventoryTracker
 		}
 	}
 
-	/** Whether what the slot held has arrived in any slot that is not itself a candidate for having been replaced where it was. */
-	private boolean arrivedElsewhere(List<Integer> arrived, List<Integer> candidates, int slot, int[] newIds, int[] newQuantities)
+	/**
+	 * Whether what a replaced slot held has arrived in another slot, which makes it a move. Where that slot is replaced too it only counts
+	 * if it leads back round to this one, as when two replaced slots swap their items.
+	 */
+	private boolean isMove(List<Integer> arrived, List<Integer> replacedInPlace, int slot, int[] newIds, int[] newQuantities)
 	{
-		for (int other : arrived)
+		final List<Integer> pending = new ArrayList<>();
+		final List<Integer> seen = new ArrayList<>();
+		pending.add(slot);
+		while (!pending.isEmpty())
 		{
-			if (other != slot && !candidates.contains(other) && newIds[other] == ids[slot] && newQuantities[other] == quantities[slot])
+			final int from = pending.remove(pending.size() - 1);
+			for (int other : arrived)
 			{
-				return true;
+				if (other == from || newIds[other] != ids[from] || newQuantities[other] != quantities[from])
+				{
+					continue;
+				}
+				if (!replacedInPlace.contains(other) || other == slot)
+				{
+					return true;
+				}
+				if (!seen.contains(other))
+				{
+					seen.add(other);
+					pending.add(other);
+				}
 			}
 		}
 		return false;
