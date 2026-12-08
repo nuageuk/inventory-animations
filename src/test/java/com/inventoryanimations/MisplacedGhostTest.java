@@ -305,4 +305,73 @@ public class MisplacedGhostTest extends PluginHarness
 		assertGhostAt(frame(20), 3);
 		assertEquals("the sword that stayed is not covered", 0, centre(frame(20), 6));
 	}
+
+	@Test
+	public void anItemMovedToALowerSlotAndEquippedOverAWornOneLeavesNoGhostEither() throws Exception
+	{
+		// As in the logs, where the slot that gains the displaced item comes before the slot the container emptied
+		have(EMPTY_ID, EMPTY_ID, EMPTY_ID, EMPTY_ID, EMPTY_ID, EMPTY_ID, SWORD);
+		click("Wear", 3, SWORD);
+		update(EMPTY_ID, EMPTY_ID, EMPTY_ID, SHARK);
+
+		final BufferedImage canvas = frame(20);
+		assertEquals("no ghost at the slot the container emptied", 0, centre(canvas, 6));
+		assertNotEquals("no sword ghost over the item that arrived", WHITE, centre(canvas, 3));
+	}
+
+	@Test
+	public void withoutAClickAnItemSeenAtALowerSlotWhereAnotherArrivedHasNoGhostEither() throws Exception
+	{
+		have(EMPTY_ID, EMPTY_ID, EMPTY_ID, EMPTY_ID, EMPTY_ID, EMPTY_ID, SWORD);
+		display(6, EMPTY_ID);
+		display(3, SWORD);
+		update(EMPTY_ID, EMPTY_ID, EMPTY_ID, SHARK);
+
+		final BufferedImage canvas = frame(20);
+		assertEquals(0, centre(canvas, 6));
+		assertNotEquals(WHITE, centre(canvas, 3));
+	}
+
+	@Test
+	public void noGhostFlashesOverTheSlotThatGainsTheDisplacedItemBeforeItIsRedrawn() throws Exception
+	{
+		have(EMPTY_ID, EMPTY_ID, EMPTY_ID, SWORD);
+		click("Wear", 6, SWORD);
+		announce(EMPTY_ID, EMPTY_ID, EMPTY_ID, EMPTY_ID, EMPTY_ID, EMPTY_ID, SHARK);
+
+		// Nothing has been redrawn yet, so slot 6 still reads empty, and a ghost registered there would show at once
+		assertEquals(0, centre(frame(5), 6));
+		redraw();
+		assertNotEquals(WHITE, centre(frame(10), 6));
+		assertEquals(0, centre(frame(10), 3));
+	}
+
+	@Test
+	public void noGhostFlashesOverALowerSlotThatGainsTheDisplacedItemBeforeItIsRedrawn() throws Exception
+	{
+		// The slot that gains the item comes before the one the container emptied, so nothing later clears a ghost put there
+		have(EMPTY_ID, EMPTY_ID, EMPTY_ID, EMPTY_ID, EMPTY_ID, EMPTY_ID, SWORD);
+		click("Wear", 3, SWORD);
+		announce(EMPTY_ID, EMPTY_ID, EMPTY_ID, SHARK);
+
+		assertEquals(0, centre(frame(5), 3));
+		assertEquals(0, centre(frame(5), 6));
+		redraw();
+		assertNotEquals(WHITE, centre(frame(10), 3));
+	}
+
+	@Test
+	public void noGhostFlashesOverALowerSlotWhereTheItemWasSeenAndAnotherArrivedBeforeItIsRedrawn() throws Exception
+	{
+		have(EMPTY_ID, EMPTY_ID, EMPTY_ID, EMPTY_ID, EMPTY_ID, EMPTY_ID, SWORD);
+		display(6, EMPTY_ID);
+		display(3, SWORD);
+		announce(EMPTY_ID, EMPTY_ID, EMPTY_ID, SHARK);
+		// The widget at slot 3 has not yet been redrawn to show the arrival, and reads empty
+		display(3, EMPTY_ID);
+
+		assertEquals(0, centre(frame(5), 3));
+		redraw();
+		assertNotEquals(WHITE, centre(frame(10), 3));
+	}
 }
