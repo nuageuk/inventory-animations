@@ -35,9 +35,10 @@ import net.runelite.client.ui.overlay.OverlayLayer;
 import net.runelite.client.ui.overlay.OverlayPosition;
 
 /**
- * Draws after one inventory interface, and so only what belongs to the slots of that interface.
- * The main inventory and the one beside the bank each have their own, so that a frame in which the client
- * draws both can neither draw something twice nor draw it before the interface that owns it is painted.
+ * Draws what belongs to the slots of one inventory interface; the main inventory and the one beside the bank
+ * each have their own, so that a frame in which the client draws both cannot draw anything twice.
+ * The main inventory's draws right after its interface. The bank's draws in RuneLite's layer above all widgets,
+ * after the bank and everything else has been painted, so that nothing native can paint over what it draws.
  */
 final class InterfaceOverlay extends Overlay
 {
@@ -51,22 +52,32 @@ final class InterfaceOverlay extends Overlay
 	private final int container;
 	private final Painter painter;
 
+	/** Marks an overlay that is drawn in the layer above all widgets, not after an interface. */
+	private static final int NO_HOOK = -1;
+
 	private InterfaceOverlay(String name, int interfaceId, int container, Painter painter)
 	{
 		this.name = name;
 		this.container = container;
 		this.painter = painter;
 		setPosition(OverlayPosition.DYNAMIC);
-		setLayer(OverlayLayer.MANUAL);
-		drawAfterInterface(interfaceId);
+		if (interfaceId == NO_HOOK)
+		{
+			setLayer(OverlayLayer.ABOVE_WIDGETS);
+		}
+		else
+		{
+			setLayer(OverlayLayer.MANUAL);
+			drawAfterInterface(interfaceId);
+		}
 	}
 
-	/** Returns an overlay for the main inventory and one for the inventory beside the bank. */
+	/** Returns an overlay for the main inventory, then one for the inventory beside the bank. */
 	static List<Overlay> forInventories(String name, Painter painter)
 	{
 		return Arrays.asList(
 			new InterfaceOverlay(name + "Inventory", InterfaceID.INVENTORY, InterfaceID.Inventory.ITEMS, painter),
-			new InterfaceOverlay(name + "Bankside", InterfaceID.BANKSIDE, InterfaceID.Bankside.ITEMS, painter));
+			new InterfaceOverlay(name + "Bankside", NO_HOOK, InterfaceID.Bankside.ITEMS, painter));
 	}
 
 	@Override

@@ -34,8 +34,11 @@ import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.widgets.Widget;
 import net.runelite.client.game.ItemManager;
 import net.runelite.client.ui.overlay.Overlay;
+import net.runelite.client.ui.overlay.OverlayLayer;
 import org.junit.Test;
+import static com.inventoryanimations.InventoryScaleInOverlay.STALL_NANOS;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -101,7 +104,9 @@ public class InventoryScaleInOverlayTest
 	{
 		assertEquals(2, overlay.overlays().size());
 		assertEquals(hookedAfter(InterfaceID.INVENTORY).getDrawHooks(), overlay.overlays().get(0).getDrawHooks());
-		assertEquals(hookedAfter(InterfaceID.BANKSIDE).getDrawHooks(), overlay.overlays().get(1).getDrawHooks());
+		// The bank side draws in RuneLite's layer above all widgets, so that nothing native paints over it
+		assertTrue(overlay.overlays().get(1).getDrawHooks().isEmpty());
+		assertEquals(OverlayLayer.ABOVE_WIDGETS, overlay.overlays().get(1).getLayer());
 	}
 
 	@Test
@@ -204,6 +209,60 @@ public class InventoryScaleInOverlayTest
 
 		assertEquals(RED, canvas.getRGB(28, 20));
 		assertEquals(0, alphaAt(128));
+	}
+
+	private static final long MS = 1_000_000L;
+
+	@Test
+	public void banksideSpriteNotDrawnForSeveralFramesIsStalled()
+	{
+		openBank();
+		overlay.show(slot(14, 110, BANKSIDE), solid(RED), 1f, 1f);
+
+		overlay.beginFrame(10 * MS);
+		overlay.beginFrame(10 * MS + STALL_NANOS - MS);
+		assertFalse(overlay.isStalled(14));
+		overlay.beginFrame(10 * MS + STALL_NANOS);
+		assertTrue(overlay.isStalled(14));
+	}
+
+	@Test
+	public void drawingTheBanksideSpriteClearsTheStall()
+	{
+		openBank();
+		overlay.show(slot(14, 110, BANKSIDE), solid(RED), 1f, 1f);
+		overlay.beginFrame(10 * MS);
+		overlay.beginFrame(10 * MS + STALL_NANOS - MS);
+
+		overlay.draw(graphics, BANKSIDE);
+		overlay.beginFrame(10 * MS + STALL_NANOS);
+		overlay.beginFrame(10 * MS + 2 * STALL_NANOS - 2 * MS);
+
+		assertFalse(overlay.isStalled(14));
+	}
+
+	@Test
+	public void inventorySpriteIsNeverStalled()
+	{
+		overlay.show(slot(12, 10, INVENTORY), solid(RED), 1f, 1f);
+
+		overlay.beginFrame(10 * MS);
+		overlay.beginFrame(10 * MS + 10 * STALL_NANOS);
+
+		assertFalse(overlay.isStalled(12));
+	}
+
+	@Test
+	public void removedSpriteIsNotStalled()
+	{
+		openBank();
+		overlay.show(slot(14, 110, BANKSIDE), solid(RED), 1f, 1f);
+		overlay.beginFrame(10 * MS);
+		overlay.beginFrame(10 * MS + STALL_NANOS);
+
+		overlay.remove(14);
+
+		assertFalse(overlay.isStalled(14));
 	}
 
 	@Test

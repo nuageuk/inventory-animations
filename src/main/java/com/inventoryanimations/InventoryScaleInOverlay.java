@@ -32,6 +32,7 @@ import java.util.List;
 import java.util.Map;
 import javax.inject.Inject;
 import net.runelite.api.Client;
+import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.widgets.Widget;
 import net.runelite.client.game.ItemManager;
 import net.runelite.client.ui.overlay.Overlay;
@@ -51,7 +52,17 @@ class InventoryScaleInOverlay
 		private BufferedImage sprite;
 		private float scale;
 		private float alpha;
+		/** When a frame was first begun without this having been drawn since, which is only tracked beside the bank. */
+		private long undrawnSince = DRAWN;
+		private boolean stalled;
 	}
+
+	/**
+	 * How long a sprite may go undrawn before the overlay is taken not to be drawn at all.
+	 * This is well beyond the interval between the client's own draws, which is 20 ms.
+	 */
+	static final long STALL_NANOS = 50_000_000L;
+	private static final long DRAWN = Long.MIN_VALUE;
 
 	private final Client client;
 	private final ItemManager itemManager;
@@ -104,6 +115,32 @@ class InventoryScaleInOverlay
 		scaled.remove(slot);
 	}
 
+	/**
+	 * Call at the start of each frame. The overlay beside the bank is drawn by RuneLite's layer above all widgets,
+	 * which not every interface layout is known to draw, so a sprite that goes unseen for a while is reported.
+	 */
+	void beginFrame(long now)
+	{
+		for (Scaled entry : scaled.values())
+		{
+			if (entry.slot.getParentId() == InterfaceID.Bankside.ITEMS)
+			{
+				if (entry.undrawnSince == DRAWN)
+				{
+					entry.undrawnSince = now;
+				}
+				entry.stalled = now - entry.undrawnSince >= STALL_NANOS;
+			}
+		}
+	}
+
+	/** Whether the slot's sprite has not been drawn for some time, so that the native sprite should be shown instead. */
+	boolean isStalled(int slot)
+	{
+		final Scaled entry = scaled.get(slot);
+		return entry != null && entry.stalled;
+	}
+
 	void draw(Graphics2D graphics, int container)
 	{
 		for (Scaled entry : scaled.values())
@@ -115,6 +152,8 @@ class InventoryScaleInOverlay
 			}
 
 			SlotSprite.draw(graphics, entry.sprite, entry.slot.getBounds(), entry.scale, entry.alpha);
+			entry.undrawnSince = DRAWN;
+			entry.stalled = false;
 		}
 	}
 }

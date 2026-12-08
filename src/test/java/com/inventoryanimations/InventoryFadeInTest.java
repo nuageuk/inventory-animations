@@ -925,6 +925,38 @@ public class InventoryFadeInTest
 	}
 
 	@Test
+	public void banksideSpriteTheOverlayIsNotDrawingIsReturnedToTheNativeSprite()
+	{
+		doReturn(false).when(config).fadeIn();
+		bankOpen();
+		final Widget side = banksideWithdrawal(SLOT);
+		redrawBanksideSlot(side, ITEM);
+		scalingFadeIn.onBanksideSlotDrawn(side, MS);
+		scalingFadeIn.update(2 * MS);
+		assertEquals(255, opacities.get(side).get());
+
+		// The overlay's layer is not drawn by this interface layout, so the item must not stay invisible
+		when(scaleIn.isStalled(SLOT)).thenReturn(true);
+		scalingFadeIn.update(3 * MS);
+
+		assertEquals(0, opacities.get(side).get());
+		verify(scaleIn).remove(SLOT);
+		assertTrue(!scalingFadeIn.isAnimating());
+	}
+
+	@Test
+	public void eachUpdateStartsAFrameForTheOverlay()
+	{
+		appearAndDrawScaled(0);
+
+		scalingFadeIn.update(MS);
+		scalingFadeIn.update(2 * MS);
+
+		verify(scaleIn).beginFrame(MS);
+		verify(scaleIn).beginFrame(2 * MS);
+	}
+
+	@Test
 	public void hiddenSlotIsNotBegunEvenWithoutABank()
 	{
 		when(slot.isHidden()).thenReturn(true);

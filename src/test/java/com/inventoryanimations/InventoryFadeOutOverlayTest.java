@@ -38,6 +38,7 @@ import net.runelite.api.widgets.Widget;
 import net.runelite.client.callback.ClientThread;
 import net.runelite.client.game.ItemManager;
 import net.runelite.client.ui.overlay.Overlay;
+import net.runelite.client.ui.overlay.OverlayLayer;
 import net.runelite.client.util.AsyncBufferedImage;
 import org.junit.Before;
 import org.mockito.ArgumentCaptor;
@@ -254,7 +255,9 @@ public class InventoryFadeOutOverlayTest
 	{
 		assertEquals(2, overlay.overlays().size());
 		assertEquals(hookedAfter(InterfaceID.INVENTORY).getDrawHooks(), overlay.overlays().get(0).getDrawHooks());
-		assertEquals(hookedAfter(InterfaceID.BANKSIDE).getDrawHooks(), overlay.overlays().get(1).getDrawHooks());
+		// The bank side draws in RuneLite's layer above all widgets, so that nothing native paints over it
+		assertTrue(overlay.overlays().get(1).getDrawHooks().isEmpty());
+		assertEquals(OverlayLayer.ABOVE_WIDGETS, overlay.overlays().get(1).getLayer());
 	}
 
 	private static final int INVENTORY = InterfaceID.Inventory.ITEMS;

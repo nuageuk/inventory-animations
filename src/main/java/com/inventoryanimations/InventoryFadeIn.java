@@ -274,6 +274,11 @@ class InventoryFadeIn
 			return;
 		}
 
+		if (scaleIn != null)
+		{
+			scaleIn.beginFrame(now);
+		}
+
 		final Widget items = InventorySlots.active(client);
 		final boolean visible = items != null && !items.isHidden();
 		final boolean spriteFetched = bindPending(items, visible, now);
@@ -369,7 +374,7 @@ class InventoryFadeIn
 		// A fade bound during a redraw holds its first frame until the update gives it a start
 		final long elapsed = fade.start == NOT_STARTED ? 0 : now - fade.start;
 		final int hidden = fade.sprite == null ? fade.startOpacity : HIDDEN;
-		if (!visible || elapsed >= fade.duration || fade.original >= hidden || (fade.sprite != null && isDragged(slot)))
+		if (!visible || elapsed >= fade.duration || fade.original >= hidden || (fade.sprite != null && mustShowNative(slot)))
 		{
 			restore(fade);
 			return true;
@@ -409,7 +414,12 @@ class InventoryFadeIn
 		return fade.scale + (1f - fade.scale) * easing.apply(progress);
 	}
 
-	/** A dragged slot is drawn natively at the cursor, so it must not be hidden. */
+	/** A slot is not left invisible if it is dragged, as that is drawn natively, or if the overlay is not drawing its replacement. */
+	private boolean mustShowNative(Widget slot)
+	{
+		return isDragged(slot) || scaleIn.isStalled(slot.getIndex());
+	}
+
 	private boolean isDragged(Widget slot)
 	{
 		final Widget dragged = client.isDraggingWidget() ? client.getDraggedWidget() : null;
