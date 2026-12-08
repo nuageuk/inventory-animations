@@ -226,7 +226,7 @@ public class InventoryAnimationsPlugin extends Plugin
 
 		// Equipment is always tracked, so that switching animations on later does not animate what is already worn
 		final Item[] items = event.getItemContainer().getItems();
-		final InventoryTracker.Changes changes = (equipment ? equipmentTracker : tracker).update(items);
+		final InventoryTracker.Changes changes = equipment ? equipmentTracker.update(items) : tracker.update(items, pendingConsumptions());
 		if (equipment && !config.animateEquipment() || !config.animateWhileBanking() && InventorySlots.isBanking(client))
 		{
 			return;
@@ -271,6 +271,20 @@ public class InventoryAnimationsPlugin extends Plugin
 		}
 		changes.increased.forEach(slot -> fadeIn.pulse(base + slot, items[slot], true, now));
 		changes.decreased.forEach(slot -> fadeIn.pulse(base + slot, items[slot], false, now));
+	}
+
+	/** The item each slot with an eat or drink click still waiting is expected to have held, so that its replacement is not taken for a move. */
+	private Map<Integer, Integer> pendingConsumptions()
+	{
+		final Map<Integer, Integer> pending = new HashMap<>();
+		consumptions.forEach((slot, consumption) ->
+		{
+			if (client.getTickCount() - consumption.tick <= CONSUMPTION_TICKS)
+			{
+				pending.put(slot, consumption.itemId);
+			}
+		});
+		return pending;
 	}
 
 	@Subscribe

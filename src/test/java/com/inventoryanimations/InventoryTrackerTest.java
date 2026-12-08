@@ -253,4 +253,69 @@ public class InventoryTrackerTest
 	{
 		assertTrue(tracker.update(inventory(SHARK, 1, SHARK, 1, -1, 0, -1, 0, COINS, 40)).removed.isEmpty());
 	}
+
+	private static final int PIE = 2325;
+	private static final int HALF_PIE = 2333;
+
+	@Test
+	public void aReplacementIsNotAMoveJustBecauseAnIdenticalItemLeftAnotherSlot()
+	{
+		final InventoryTracker pies = new InventoryTracker();
+		pies.update(inventory(PIE, 1, HALF_PIE, 1, -1, 0));
+		final InventoryTracker plain = new InventoryTracker();
+		plain.update(inventory(PIE, 1, HALF_PIE, 1, -1, 0));
+		final InventoryTracker.Changes unclaimed = plain.update(inventory(HALF_PIE, 1, -1, 0, -1, 0));
+		assertTrue("without a click the new half is taken for the old one moving", unclaimed.appeared.isEmpty());
+		assertTrue(unclaimed.removed.isEmpty());
+
+		final InventoryTracker.Changes changes = pies.update(inventory(HALF_PIE, 1, -1, 0, -1, 0), java.util.Collections.singletonMap(0, PIE));
+		assertEquals(Arrays.asList(0), changes.appeared);
+		assertEquals(Arrays.asList(1), new ArrayList<>(changes.removed.keySet()));
+	}
+
+	@Test
+	public void aReplacementWhoseOldItemMovedElsewhereIsStillAMove()
+	{
+		tracker.update(inventory(PIE, 1, COINS, 5, -1, 0));
+		final InventoryTracker.Changes changes = tracker.update(inventory(COINS, 5, PIE, 1, -1, 0), java.util.Collections.singletonMap(0, PIE));
+		assertTrue(changes.appeared.isEmpty());
+		assertTrue(changes.removed.isEmpty());
+	}
+
+	@Test
+	public void aReplacementIsOnlyClaimedForTheItemItWasExpectedToLose()
+	{
+		tracker.update(inventory(PIE, 1, HALF_PIE, 1, -1, 0));
+		final InventoryTracker.Changes changes = tracker.update(inventory(HALF_PIE, 1, -1, 0, -1, 0), java.util.Collections.singletonMap(0, SHARK));
+		assertTrue(changes.appeared.isEmpty());
+	}
+
+	@Test
+	public void aClaimedSlotThatOnlyChangedQuantityIsNotReplaced()
+	{
+		tracker.update(inventory(PIE, 3, HALF_PIE, 1));
+		final InventoryTracker.Changes changes = tracker.update(inventory(PIE, 2, HALF_PIE, 1), java.util.Collections.singletonMap(0, PIE));
+		assertTrue(changes.appeared.isEmpty());
+		assertEquals(Arrays.asList(0), changes.decreased);
+	}
+
+	@Test
+	public void aClaimedSlotThatEmptiedIsRemovedNotReplaced()
+	{
+		tracker.update(inventory(PIE, 1, -1, 0));
+		final InventoryTracker.Changes changes = tracker.update(inventory(-1, 0, -1, 0), java.util.Collections.singletonMap(0, PIE));
+		assertTrue(changes.appeared.isEmpty());
+		assertEquals(Arrays.asList(0), new ArrayList<>(changes.removed.keySet()));
+	}
+
+	@Test
+	public void twoReplacementsThatEachBecomeTheOthersOldItemAreBothReplaced()
+	{
+		tracker.update(inventory(PIE, 1, HALF_PIE, 1, -1, 0));
+		final java.util.Map<Integer, Integer> claims = new java.util.HashMap<>();
+		claims.put(0, PIE);
+		claims.put(1, HALF_PIE);
+		final InventoryTracker.Changes changes = tracker.update(inventory(HALF_PIE, 1, 7, 1, -1, 0), claims);
+		assertEquals(Arrays.asList(0, 1), changes.appeared);
+	}
 }

@@ -26,6 +26,7 @@
 package com.inventoryanimations;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -63,6 +64,17 @@ class InventoryTracker
 	 */
 	Changes update(Item[] items)
 	{
+		return update(items, Collections.emptyMap());
+	}
+
+	/**
+	 * As {@link #update(Item[])}, for a caller that expects some slots to have had their item replaced where it was, keyed by slot
+	 * with the item id it expects to have left. A slot that now holds a different item is then reported as appeared, as long as what it
+	 * held did not just turn up in another slot, which would make it a move. Otherwise an identical item leaving another slot at the same
+	 * moment would be taken for the one that arrived, and neither slot would be reported as it really changed.
+	 */
+	Changes update(Item[] items, Map<Integer, Integer> replaced)
+	{
 		final int[] newIds = new int[items.length];
 		final int[] newQuantities = new int[items.length];
 		for (int i = 0; i < items.length; i++)
@@ -74,7 +86,7 @@ class InventoryTracker
 		final Changes changes = new Changes();
 		if (ids != null)
 		{
-			diff(newIds, newQuantities, changes);
+			diff(newIds, newQuantities, replaced, changes);
 		}
 		ids = newIds;
 		quantities = newQuantities;
@@ -87,7 +99,7 @@ class InventoryTracker
 		quantities = null;
 	}
 
-	private void diff(int[] newIds, int[] newQuantities, Changes changes)
+	private void diff(int[] newIds, int[] newQuantities, Map<Integer, Integer> replaced, Changes changes)
 	{
 		// Items that left a slot or arrived in one, ignoring same-item quantity changes
 		final List<Integer> left = new ArrayList<>();
@@ -123,9 +135,37 @@ class InventoryTracker
 			}
 		}
 
+		// Slots replaced where they were are set aside first, unless what they held is found in a slot that was not
+		final List<Integer> candidates = new ArrayList<>();
+		for (int slot : arrived)
+		{
+			if (left.contains(slot) && replaced.getOrDefault(slot, EMPTY) == ids[slot])
+			{
+				candidates.add(slot);
+			}
+		}
+		final List<Integer> replacedInPlace = new ArrayList<>();
+		for (int slot : candidates)
+		{
+			if (!arrivedElsewhere(arrived, candidates, slot, newIds, newQuantities))
+			{
+				replacedInPlace.add(slot);
+			}
+		}
+		for (int slot : replacedInPlace)
+		{
+			changes.appeared.add(slot);
+			left.remove(Integer.valueOf(slot));
+		}
+
 		// Pair each arrival with at most one identical departure; a pair is a move or swap
 		for (int slot : arrived)
 		{
+			if (replacedInPlace.contains(slot))
+			{
+				continue;
+			}
+
 			final int match = findDeparture(left, slot, newIds, newQuantities);
 			if (match == -1)
 			{
@@ -144,6 +184,19 @@ class InventoryTracker
 				changes.removed.put(slot, changes.before.get(slot));
 			}
 		}
+	}
+
+	/** Whether what the slot held has arrived in any slot that is not itself a candidate for having been replaced where it was. */
+	private boolean arrivedElsewhere(List<Integer> arrived, List<Integer> candidates, int slot, int[] newIds, int[] newQuantities)
+	{
+		for (int other : arrived)
+		{
+			if (other != slot && !candidates.contains(other) && newIds[other] == ids[slot] && newQuantities[other] == quantities[slot])
+			{
+				return true;
+			}
+		}
+		return false;
 	}
 
 	private int findDeparture(List<Integer> left, int arrivedSlot, int[] newIds, int[] newQuantities)
