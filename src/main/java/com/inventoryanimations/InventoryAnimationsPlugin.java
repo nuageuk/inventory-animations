@@ -256,7 +256,7 @@ public class InventoryAnimationsPlugin extends Plugin
 			final boolean transition = consumed && appeared;
 			if (transition)
 			{
-				fadeIn.transition(key, before, items[slot], now);
+				fadeIn.transition(key, before, items[slot], consumption.food, now);
 			}
 			else if (variant && config.fadeOut())
 			{

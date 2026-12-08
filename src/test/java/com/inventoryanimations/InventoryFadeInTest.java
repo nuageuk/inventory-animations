@@ -113,6 +113,7 @@ public class InventoryFadeInTest
 	public void setUp()
 	{
 		doReturn(Easing.LINEAR).when(config).easing();
+		doReturn(Easing.LINEAR).when(config).drinkingEasing();
 		when(client.getWidget(InterfaceID.Inventory.ITEMS)).thenReturn(items);
 		showSlot(newSlot(SLOT, ITEM, 0));
 	}
@@ -1446,7 +1447,7 @@ public class InventoryFadeInTest
 	{
 		when(scaleIn.sprite(slot)).thenReturn(solid(RED));
 		when(scaleIn.sprite(eq(OTHER_ITEM), anyInt())).thenReturn(solid(BLUE));
-		scalingFadeIn.transition(SLOT, new Item(OTHER_ITEM, 1), new Item(ITEM, 1), now);
+		scalingFadeIn.transition(SLOT, new Item(OTHER_ITEM, 1), new Item(ITEM, 1), false, now);
 		scalingFadeIn.onSlotDrawn(slot, now);
 	}
 
@@ -1481,24 +1482,96 @@ public class InventoryFadeInTest
 	}
 
 	@Test
-	public void aTransitionUsesTheConfiguredEasingAndDoesNotNeedTheOtherEffects()
+	public void aTransitionNeedsNeitherTheFadeNorTheScaleToBeOn()
 	{
 		doReturn(false).when(config).fadeIn();
 		doReturn(false).when(config).scaleIn();
+		doReturn(false).when(config).fadeOut();
+		doReturn(false).when(config).scaleOut();
+		transitionAndDraw(0);
+
+		assertEquals(255, opacity.get());
+		assertEquals(BLUE, lastShown()[0]);
+	}
+
+	@Test
+	public void drinkingTransitionsUseTheDrinkingEasingNotTheGlobalOne()
+	{
 		doReturn(Easing.EASE_IN_CUBIC).when(config).easing();
+		doReturn(Easing.EASE_IN_CUBIC).when(config).drinkingEasing();
 		transitionAndDraw(0);
 
 		scalingFadeIn.update(DURATION_NANOS / 2);
 
 		// An eighth of the way, where linear would be half way
 		assertEquals("an eighth of the way to red", 32, lastShown()[0] >> 16 & 0xFF);
-		assertEquals(255, opacity.get());
+
+		doReturn(Easing.LINEAR).when(config).easing();
+		scalingFadeIn.update(DURATION_NANOS * 3 / 4);
+		assertEquals("a global change does not reach it", 108, lastShown()[0] >> 16 & 0xFF);
 	}
 
 	@Test
-	public void aTransitionLastsAsLongAsTheFadeOutDuration()
+	public void theGlobalEasingDoesNotChangeATransition()
 	{
-		doReturn(300).when(config).fadeOutDuration();
+		doReturn(Easing.EASE_IN_CUBIC).when(config).easing();
+		doReturn(Easing.LINEAR).when(config).drinkingEasing();
+		transitionAndDraw(0);
+
+		scalingFadeIn.update(DURATION_NANOS / 2);
+
+		assertEquals(0xFF800080, lastShown()[0]);
+	}
+
+	@Test
+	public void eatingAndDrinkingEachUseTheirOwnEasingAndDuration()
+	{
+		doReturn(Easing.LINEAR).when(config).drinkingEasing();
+		doReturn(Easing.EASE_IN_CUBIC).when(config).eatingEasing();
+		doReturn(100).when(config).eatingDuration();
+		doReturn(400).when(config).drinkingDuration();
+		when(scaleIn.sprite(slot)).thenReturn(solid(RED));
+		when(scaleIn.sprite(eq(OTHER_ITEM), anyInt())).thenReturn(solid(BLUE));
+
+		scalingFadeIn.transition(SLOT, new Item(OTHER_ITEM, 1), new Item(ITEM, 1), true, 0);
+		scalingFadeIn.onSlotDrawn(slot, 0);
+		scalingFadeIn.update(50 * MS);
+		assertEquals("half of the eating duration, eased in", 32, lastShown()[0] >> 16 & 0xFF);
+		scalingFadeIn.update(100 * MS);
+		assertEquals("eating is over after its own duration", 0, opacity.get());
+
+		scalingFadeIn.transition(SLOT, new Item(OTHER_ITEM, 1), new Item(ITEM, 1), false, 200 * MS);
+		scalingFadeIn.onSlotDrawn(slot, 200 * MS);
+		scalingFadeIn.update(300 * MS);
+		assertEquals("a quarter of the drinking duration, linear", 64, lastShown()[0] >> 16 & 0xFF, 1);
+		assertEquals(255, opacity.get());
+		scalingFadeIn.update(600 * MS);
+		assertEquals(0, opacity.get());
+	}
+
+	@Test
+	public void changingTheSettingsDuringATransitionDoesNotDisturbIt()
+	{
+		doReturn(Easing.LINEAR).when(config).drinkingEasing();
+		doReturn(400).when(config).drinkingDuration();
+		transitionAndDraw(0);
+
+		doReturn(Easing.EASE_IN_CUBIC).when(config).drinkingEasing();
+		doReturn(50).when(config).drinkingDuration();
+		doReturn(false).when(config).animatePotions();
+		scalingFadeIn.update(200 * MS);
+
+		assertEquals(255, opacity.get());
+		assertEquals("still linear, half way", 0xFF800080, lastShown()[0]);
+		scalingFadeIn.update(400 * MS);
+		assertEquals(0, opacity.get());
+	}
+
+	@Test
+	public void aTransitionLastsAsLongAsTheDrinkingDuration()
+	{
+		doReturn(300).when(config).drinkingDuration();
+		doReturn(50).when(config).fadeOutDuration();
 		transitionAndDraw(0);
 
 		scalingFadeIn.update(200 * MS);
@@ -1513,7 +1586,7 @@ public class InventoryFadeInTest
 	{
 		when(scaleIn.sprite(slot)).thenReturn(solid(RED));
 		when(scaleIn.sprite(eq(OTHER_ITEM), anyInt())).thenReturn(null);
-		scalingFadeIn.transition(SLOT, new Item(OTHER_ITEM, 1), new Item(ITEM, 1), 0);
+		scalingFadeIn.transition(SLOT, new Item(OTHER_ITEM, 1), new Item(ITEM, 1), false, 0);
 		scalingFadeIn.onSlotDrawn(slot, 0);
 		scalingFadeIn.update(MS);
 
@@ -1522,7 +1595,7 @@ public class InventoryFadeInTest
 
 		when(scaleIn.sprite(slot)).thenReturn(null);
 		when(scaleIn.sprite(eq(OTHER_ITEM), anyInt())).thenReturn(solid(BLUE));
-		scalingFadeIn.transition(SLOT, new Item(OTHER_ITEM, 1), new Item(ITEM, 1), 2 * MS);
+		scalingFadeIn.transition(SLOT, new Item(OTHER_ITEM, 1), new Item(ITEM, 1), false, 2 * MS);
 		scalingFadeIn.onSlotDrawn(slot, 2 * MS);
 		scalingFadeIn.update(3 * MS);
 
@@ -1533,7 +1606,7 @@ public class InventoryFadeInTest
 	@Test
 	public void aTransitionDoesNothingWithoutAnOverlay()
 	{
-		fadeIn.transition(SLOT, new Item(OTHER_ITEM, 1), new Item(ITEM, 1), 0);
+		fadeIn.transition(SLOT, new Item(OTHER_ITEM, 1), new Item(ITEM, 1), false, 0);
 		fadeIn.onSlotDrawn(slot, 0);
 		fadeIn.update(MS);
 
@@ -1583,7 +1656,7 @@ public class InventoryFadeInTest
 		scalingFadeIn.update(DURATION_NANOS / 2);
 
 		// The slot is drunk from again before the first has finished
-		scalingFadeIn.transition(SLOT, new Item(ITEM, 1), new Item(OTHER_ITEM, 1), DURATION_NANOS / 2);
+		scalingFadeIn.transition(SLOT, new Item(ITEM, 1), new Item(OTHER_ITEM, 1), false, DURATION_NANOS / 2);
 		assertEquals("the first is undone straight away", 0, opacity.get());
 		verify(scaleIn).remove(SLOT);
 		when(slot.getItemId()).thenReturn(OTHER_ITEM);
@@ -1602,7 +1675,7 @@ public class InventoryFadeInTest
 	{
 		when(scaleIn.sprite(slot)).thenReturn(solid(RED));
 		when(scaleIn.sprite(eq(OTHER_ITEM), anyInt())).thenReturn(solid(BLUE));
-		scalingFadeIn.transition(SLOT, new Item(ITEM, 1), new Item(OTHER_ITEM, 1), 0);
+		scalingFadeIn.transition(SLOT, new Item(ITEM, 1), new Item(OTHER_ITEM, 1), false, 0);
 
 		// The slot is redrawn, but still with the item from before
 		scalingFadeIn.onSlotDrawn(slot, 0);

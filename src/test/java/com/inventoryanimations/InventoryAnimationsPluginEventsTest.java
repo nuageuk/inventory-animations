@@ -263,7 +263,7 @@ public class InventoryAnimationsPluginEventsTest
 
 	private void assertNotTakenForConsumption()
 	{
-		verify(fadeIn, never()).transition(anyInt(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), anyLong());
+		verify(fadeIn, never()).transition(anyInt(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.anyBoolean(), anyLong());
 	}
 
 	@Test
@@ -274,7 +274,7 @@ public class InventoryAnimationsPluginEventsTest
 		inventory(EMPTY);
 
 		verify(fadeOut).add(eq(ITEM_SLOT), org.mockito.ArgumentMatchers.argThat(item -> item.getId() == PIE), anyLong());
-		verify(fadeIn, never()).transition(anyInt(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), anyLong());
+		verify(fadeIn, never()).transition(anyInt(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.anyBoolean(), anyLong());
 	}
 
 	@Test
@@ -284,7 +284,7 @@ public class InventoryAnimationsPluginEventsTest
 		click("Eat", PIE);
 		inventory(new Item(HALF_PIE, 1));
 
-		verify(fadeIn).transition(eq(ITEM_SLOT), org.mockito.ArgumentMatchers.argThat(item -> item.getId() == PIE), org.mockito.ArgumentMatchers.argThat(item -> item.getId() == HALF_PIE), anyLong());
+		verify(fadeIn).transition(eq(ITEM_SLOT), org.mockito.ArgumentMatchers.argThat(item -> item.getId() == PIE), org.mockito.ArgumentMatchers.argThat(item -> item.getId() == HALF_PIE), eq(true), anyLong());
 		verify(fadeIn, never()).expect(anyInt(), eq(HALF_PIE), anyLong());
 		verify(fadeOut, never()).addConsumed(anyInt(), org.mockito.ArgumentMatchers.any(), anyInt(), anyLong());
 		verify(fadeOut, never()).add(anyInt(), org.mockito.ArgumentMatchers.any(), anyLong());
@@ -299,8 +299,8 @@ public class InventoryAnimationsPluginEventsTest
 		click("Drink", DOSE_3);
 		inventory(new Item(VIAL, 1));
 
-		verify(fadeIn).transition(eq(ITEM_SLOT), org.mockito.ArgumentMatchers.argThat(item -> item.getId() == DOSE_4), org.mockito.ArgumentMatchers.argThat(item -> item.getId() == DOSE_3), anyLong());
-		verify(fadeIn).transition(eq(ITEM_SLOT), org.mockito.ArgumentMatchers.argThat(item -> item.getId() == DOSE_3), org.mockito.ArgumentMatchers.argThat(item -> item.getId() == VIAL), anyLong());
+		verify(fadeIn).transition(eq(ITEM_SLOT), org.mockito.ArgumentMatchers.argThat(item -> item.getId() == DOSE_4), org.mockito.ArgumentMatchers.argThat(item -> item.getId() == DOSE_3), eq(false), anyLong());
+		verify(fadeIn).transition(eq(ITEM_SLOT), org.mockito.ArgumentMatchers.argThat(item -> item.getId() == DOSE_3), org.mockito.ArgumentMatchers.argThat(item -> item.getId() == VIAL), eq(false), anyLong());
 	}
 
 	@Test
@@ -312,7 +312,7 @@ public class InventoryAnimationsPluginEventsTest
 		// Decanting, combining and the like replace items in place without any click on them
 		inventory(new Item(DOSE_3, 1));
 
-		verify(fadeIn, never()).transition(anyInt(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), anyLong());
+		verify(fadeIn, never()).transition(anyInt(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.anyBoolean(), anyLong());
 		verify(fadeOut).add(eq(ITEM_SLOT), org.mockito.ArgumentMatchers.argThat(item -> item.getId() == PIE), anyLong());
 	}
 
@@ -323,7 +323,7 @@ public class InventoryAnimationsPluginEventsTest
 		click("Eat", HALF_PIE);
 		inventory(new Item(HALF_PIE, 1));
 
-		verify(fadeIn, never()).transition(anyInt(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), anyLong());
+		verify(fadeIn, never()).transition(anyInt(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.anyBoolean(), anyLong());
 		verify(fadeIn).expect(eq(ITEM_SLOT), eq(HALF_PIE), anyLong());
 	}
 
@@ -338,7 +338,7 @@ public class InventoryAnimationsPluginEventsTest
 		when(client.getTickCount()).thenReturn(13);
 		inventory(new Item(HALF_PIE, 1));
 
-		verify(fadeIn, never()).transition(anyInt(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), anyLong());
+		verify(fadeIn, never()).transition(anyInt(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.anyBoolean(), anyLong());
 		verify(fadeIn).expect(eq(ITEM_SLOT), eq(HALF_PIE), anyLong());
 	}
 
@@ -349,14 +349,14 @@ public class InventoryAnimationsPluginEventsTest
 		inventory(new Item(PIE, 1), new Item(DOSE_4, 1));
 		click("Eat", PIE);
 		inventory(new Item(HALF_PIE, 1), new Item(DOSE_4, 1));
-		verify(fadeIn, never()).transition(anyInt(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), anyLong());
+		verify(fadeIn, never()).transition(anyInt(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.anyBoolean(), anyLong());
 		verify(fadeIn).expect(eq(ITEM_SLOT), eq(HALF_PIE), anyLong());
 
 		doReturn(false).when(config).animatePotions();
 		click("Drink", ITEM_SLOT + 1, DOSE_4);
 		inventory(EMPTY, new Item(DOSE_3, 1));
 		verify(fadeIn).expect(eq(ITEM_SLOT + 1), eq(DOSE_3), anyLong());
-		verify(fadeIn, never()).transition(anyInt(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), anyLong());
+		verify(fadeIn, never()).transition(anyInt(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.anyBoolean(), anyLong());
 	}
 
 	private static final int SHIELD = InventorySlots.EQUIPMENT_KEY + EquipmentInventorySlot.SHIELD.getSlotIdx();
@@ -455,7 +455,7 @@ public class InventoryAnimationsPluginEventsTest
 		when(client.getTickCount()).thenReturn(12);
 		inventory(new Item(HALF_PIE, 1));
 
-		verify(fadeIn).transition(eq(ITEM_SLOT), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.argThat(item -> item.getId() == HALF_PIE), anyLong());
+		verify(fadeIn).transition(eq(ITEM_SLOT), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.argThat(item -> item.getId() == HALF_PIE), eq(true), anyLong());
 	}
 
 	@Test
@@ -510,7 +510,7 @@ public class InventoryAnimationsPluginEventsTest
 		click("Walk here", MenuAction.WALK, 0, 0, -1);
 		inventory(new Item(HALF_PIE, 1));
 
-		verify(fadeIn).transition(eq(ITEM_SLOT), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.argThat(item -> item.getId() == HALF_PIE), anyLong());
+		verify(fadeIn).transition(eq(ITEM_SLOT), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.argThat(item -> item.getId() == HALF_PIE), eq(true), anyLong());
 	}
 
 	@Test
@@ -560,6 +560,6 @@ public class InventoryAnimationsPluginEventsTest
 		click("Drink", DOSE_4);
 		inventory(new Item(DOSE_3, 1));
 
-		verify(fadeIn, org.mockito.Mockito.times(1)).transition(eq(ITEM_SLOT), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.argThat(item -> item.getId() == DOSE_3), anyLong());
+		verify(fadeIn, org.mockito.Mockito.times(1)).transition(eq(ITEM_SLOT), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.argThat(item -> item.getId() == DOSE_3), eq(false), anyLong());
 	}
 }

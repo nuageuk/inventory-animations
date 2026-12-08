@@ -27,10 +27,13 @@ package com.inventoryanimations;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.HashSet;
 import java.util.Set;
 import net.runelite.client.config.ConfigItem;
 import net.runelite.client.config.ConfigSection;
+import net.runelite.client.config.Range;
 import org.junit.Test;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
@@ -134,5 +137,54 @@ public class InventoryAnimationsConfigTest
 		assertTrue(config.animateEquipment());
 		assertTrue(config.animateFood());
 		assertTrue(config.animatePotions());
+	}
+
+	@Test
+	public void eatingAndDrinkingEachHaveTheirOwnSectionWithDurationAndEasing() throws Exception
+	{
+		assertEquals(150, config.eatingDuration());
+		assertEquals(150, config.drinkingDuration());
+		assertEquals(Easing.EASE_IN_OUT_CUBIC, config.eatingEasing());
+		assertEquals(Easing.EASE_IN_OUT_CUBIC, config.drinkingEasing());
+		for (String name : new String[]{"eatingDuration", "drinkingDuration"})
+		{
+			final Range range = InventoryAnimationsConfig.class.getMethod(name).getAnnotation(Range.class);
+			assertEquals(50, range.min());
+			assertEquals(600, range.max());
+		}
+		assertEquals(InventoryAnimationsConfig.EATING_SECTION, InventoryAnimationsConfig.class.getMethod("animateFood").getAnnotation(ConfigItem.class).section());
+		assertEquals(InventoryAnimationsConfig.DRINKING_SECTION, InventoryAnimationsConfig.class.getMethod("animatePotions").getAnnotation(ConfigItem.class).section());
+	}
+
+	@Test
+	public void everythingInsideASectionHasItsOwnPositionWithinIt() throws Exception
+	{
+		final Map<String, Set<Integer>> positions = new HashMap<>();
+		for (Method method : InventoryAnimationsConfig.class.getDeclaredMethods())
+		{
+			final ConfigItem item = method.getAnnotation(ConfigItem.class);
+			if (item != null && !item.section().isEmpty())
+			{
+				assertTrue(item.keyName(), positions.computeIfAbsent(item.section(), key -> new HashSet<>()).add(item.position()));
+			}
+		}
+	}
+
+	@Test
+	public void existingKeysAreKept()
+	{
+		final Set<String> keys = new HashSet<>();
+		for (Method method : InventoryAnimationsConfig.class.getDeclaredMethods())
+		{
+			final ConfigItem item = method.getAnnotation(ConfigItem.class);
+			if (item != null)
+			{
+				keys.add(item.keyName());
+			}
+		}
+		for (String key : new String[]{"animateEquipment", "animateFood", "animatePotions", "animateWhileBanking", "easing", "fadeIn", "fadeOut", "scaleIn", "scaleOut", "pulseUp", "pulseDown"})
+		{
+			assertTrue(key, keys.contains(key));
+		}
 	}
 }

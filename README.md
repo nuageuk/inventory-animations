@@ -90,10 +90,8 @@ CAPTURE (settings): assets/screenshots/settings.png - the plugin's settings pane
 | Setting | Default | Description |
 | --- | --- | --- |
 | Animate equipment | On | Animates items being worn and removed |
-| Animate eating | On | Partly eaten food transitions |
-| Animate drinking | On | Dose-to-dose and empty-container transitions |
 | Animate while banking | On | Also animates the inventory and equipment while the bank is open |
-| Easing | Ease in-out cubic | The easing curve shared by every effect |
+| Easing | Ease in-out cubic | The easing curve shared by the fade, scale and pulse effects |
 
 Each effect has its own section with an on/off switch, a duration (50 to 600 ms, 150 ms by default) and an intensity:
 
@@ -106,7 +104,14 @@ Each effect has its own section with an on/off switch, a duration (50 to 600 ms,
 | Stack increase pulse | Peak size |
 | Stack decrease pulse | Lowest size |
 
-Eating and drinking transitions use the **Fade out** duration and the selected easing.
+**Eating** and **Drinking** have their own sections, each with an on/off switch, a duration (50 to 600 ms, 150 ms by default) and an easing curve (Ease in-out cubic by default):
+
+| Section | Controls |
+| --- | --- |
+| Eating | Transitions between the stages of partly eaten food, such as a pie |
+| Drinking | Transitions between potion doses, including the last dose into its empty container |
+
+Food that is eaten whole uses the **Fade out** and **Scale out** sections like any other item that leaves.
 
 ## Compatibility
 

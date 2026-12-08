@@ -82,6 +82,8 @@ class InventoryFadeIn
 		private int previousId = UNSET;
 		private int previousQuantity;
 		private SpriteBlend blend;
+		/** How a transition accelerates, which is fixed when it is registered. */
+		private Easing easing;
 		private Widget widget;
 		/** The opacity the slot had before we touched it, or that another writer last set. */
 		private int original;
@@ -168,9 +170,9 @@ class InventoryFadeIn
 	 * Registers a transition from the item that was in the slot to the one that has replaced it, in which the overlay interpolates
 	 * between their sprites at normal size while the native one is held invisible. It begins once the slot is redrawn,
 	 * and only if both sprites are ready, so that otherwise nothing is hidden. It replaces any animation still running on the slot,
-	 * and runs for as long as a fade out does.
+	 * and runs for the duration and easing of eating or drinking, as of when it is registered.
 	 */
-	void transition(int slot, Item before, Item after, long now)
+	void transition(int slot, Item before, Item after, boolean food, long now)
 	{
 		if (scaleIn == null)
 		{
@@ -178,7 +180,8 @@ class InventoryFadeIn
 		}
 
 		cancel(slot);
-		final Fade fade = new Fade(slot, after.getId(), ANY_QUANTITY, now, TimeUnit.MILLISECONDS.toNanos(config.fadeOutDuration()), 0, 0, 1f, false);
+		final Fade fade = new Fade(slot, after.getId(), ANY_QUANTITY, now, TimeUnit.MILLISECONDS.toNanos(food ? config.eatingDuration() : config.drinkingDuration()), 0, 0, 1f, false);
+		fade.easing = food ? config.eatingEasing() : config.drinkingEasing();
 		fade.previousId = before.getId();
 		fade.previousQuantity = before.getQuantity();
 		fades.put(slot, fade);
@@ -382,7 +385,7 @@ class InventoryFadeIn
 		if (fade.blend != null)
 		{
 			fade.applied = HIDDEN;
-			scaleIn.show(fade.key, slot, fade.blend.at(easing.apply(elapsed / (float) fade.fadeDuration)), 1f, 1f, now);
+			scaleIn.show(fade.key, slot, fade.blend.at(fade.easing.apply(elapsed / (float) fade.fadeDuration)), 1f, 1f, now);
 		}
 		else if (fade.sprite == null)
 		{
