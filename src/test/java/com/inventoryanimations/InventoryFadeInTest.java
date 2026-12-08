@@ -67,7 +67,8 @@ public class InventoryFadeInTest
 	private final InventoryAnimationsConfig config = mock(InventoryAnimationsConfig.class, CALLS_REAL_METHODS);
 	private final InventoryScaleInOverlay scaleIn = mock(InventoryScaleInOverlay.class);
 	private final InventoryFadeIn fadeIn = new InventoryFadeIn(client, config);
-	private final InventoryFadeIn scalingFadeIn = new InventoryFadeIn(client, config, scaleIn);
+	private long clockNanos;
+	private final InventoryFadeIn scalingFadeIn = new InventoryFadeIn(client, config, scaleIn, () -> clockNanos);
 	private final BufferedImage sprite = new BufferedImage(36, 32, BufferedImage.TYPE_INT_ARGB);
 
 	private final Map<Widget, AtomicInteger> opacities = new HashMap<>();
@@ -678,6 +679,82 @@ public class InventoryFadeInTest
 		redrawBanksideSlot(side, ITEM);
 		fadeIn.update(2 * MS);
 		assertEquals(START_OPACITY, opacities.get(side).get());
+	}
+
+	/** Makes fetching the widget's sprite take the given time, as when it has to be rendered afresh. */
+	private void spriteTakes(Widget widget, long nanos)
+	{
+		when(scaleIn.sprite(widget)).thenAnswer(invocation ->
+		{
+			clockNanos += nanos;
+			return sprite;
+		});
+	}
+
+	private void verifyShownOnce(Widget widget, float scale)
+	{
+		verify(scaleIn).show(eq(widget), eq(sprite), floatThat(value -> Math.abs(value - scale) < 0.001f), eq(1f));
+	}
+
+	@Test
+	public void banksideAnimationStartsOnceItsSpriteHasBeenFetched()
+	{
+		doReturn(false).when(config).fadeIn();
+		bankOpen();
+		final Widget side = banksideSlot(SLOT, EMPTY_SLOT_PLACEHOLDER);
+		spriteTakes(side, 40 * MS);
+		scalingFadeIn.expect(SLOT, ITEM, 0);
+		redrawBanksideSlot(side, ITEM);
+
+		clockNanos = 2 * MS;
+		scalingFadeIn.update(2 * MS);
+		scalingFadeIn.update(42 * MS + DURATION_NANOS / 2);
+
+		// Half way through from the moment the sprite was ready, not from when the update began
+		verifyShownOnce(side, 0.825f);
+
+		scalingFadeIn.update(42 * MS + DURATION_NANOS);
+		assertEquals(0, opacities.get(side).get());
+	}
+
+	@Test
+	public void withdrawalsBoundTogetherStartTogetherWhateverTheirSpritesCost()
+	{
+		doReturn(false).when(config).fadeIn();
+		bankOpen();
+		final Widget first = banksideSlot(2, EMPTY_SLOT_PLACEHOLDER);
+		final Widget second = banksideSlot(3, EMPTY_SLOT_PLACEHOLDER);
+		spriteTakes(first, 20 * MS);
+		spriteTakes(second, 20 * MS);
+		scalingFadeIn.expect(2, ITEM, 0);
+		scalingFadeIn.expect(3, ITEM, 0);
+		redrawBanksideSlot(first, ITEM);
+		redrawBanksideSlot(second, ITEM);
+
+		clockNanos = 2 * MS;
+		scalingFadeIn.update(2 * MS);
+		scalingFadeIn.update(42 * MS + DURATION_NANOS / 2);
+
+		// Neither is further on than the other, and neither has spent the time taken to fetch the sprites
+		verifyShownOnce(first, 0.825f);
+		verifyShownOnce(second, 0.825f);
+
+		scalingFadeIn.update(42 * MS + DURATION_NANOS);
+		assertEquals(0, opacities.get(first).get());
+		assertEquals(0, opacities.get(second).get());
+	}
+
+	@Test
+	public void inventoryAnimationStartsOnceItsSpriteHasBeenFetched()
+	{
+		doReturn(false).when(config).fadeIn();
+		spriteTakes(slot, 30 * MS);
+		scalingFadeIn.expect(SLOT, ITEM, 0);
+
+		scalingFadeIn.onSlotDrawn(slot, 0);
+		scalingFadeIn.update(30 * MS + DURATION_NANOS / 2);
+
+		verifyShown(0.825f, 1f);
 	}
 
 	@Test

@@ -30,6 +30,7 @@ import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
+import java.util.function.LongSupplier;
 import net.runelite.api.Client;
 import net.runelite.api.Item;
 import net.runelite.api.gameval.InterfaceID;
@@ -53,6 +54,7 @@ class InventoryFadeIn
 	private static final int UNSET = -1;
 	private static final int HIDDEN = 255;
 	private static final int ANY_QUANTITY = -1;
+	private static final long NOT_STARTED = Long.MIN_VALUE;
 
 	private static class Fade
 	{
@@ -74,7 +76,7 @@ class InventoryFadeIn
 		/** How long the animation lasts, which is known once it is clear whether the scale can be drawn. */
 		private long duration;
 		private boolean begun;
-		private long start;
+		private long start = NOT_STARTED;
 		/** Set when the overlay draws this item scaled in place of the native sprite, which is held invisible. */
 		private BufferedImage sprite;
 		private Widget widget;
@@ -101,6 +103,8 @@ class InventoryFadeIn
 	/** Null when scaling is not in use, which leaves only the opacity fade. */
 	private final InventoryScaleInOverlay scaleIn;
 	private final Map<Integer, Fade> fades = new HashMap<>();
+	/** Read after a sprite has been fetched, so that the time taken to fetch it is not spent from the animation. */
+	private final LongSupplier clock;
 
 	InventoryFadeIn(Client client, InventoryAnimationsConfig config)
 	{
@@ -109,9 +113,15 @@ class InventoryFadeIn
 
 	InventoryFadeIn(Client client, InventoryAnimationsConfig config, InventoryScaleInOverlay scaleIn)
 	{
+		this(client, config, scaleIn, System::nanoTime);
+	}
+
+	InventoryFadeIn(Client client, InventoryAnimationsConfig config, InventoryScaleInOverlay scaleIn, LongSupplier clock)
+	{
 		this.client = client;
 		this.config = config;
 		this.scaleIn = scaleIn;
+		this.clock = clock;
 	}
 
 	/** Registers a fade for an item that has just appeared in a slot; it begins once the slot is redrawn. */
@@ -185,12 +195,14 @@ class InventoryFadeIn
 			return;
 		}
 
+		long stepTime = now;
 		if (!fade.begun)
 		{
 			begin(fade, slot, now);
+			stepTime = fade.start;
 		}
 
-		if (step(fade, slot, true, now))
+		if (step(fade, slot, true, stepTime))
 		{
 			fades.remove(slot.getIndex());
 		}
@@ -204,11 +216,17 @@ class InventoryFadeIn
 
 	private void begin(Fade fade, Widget slot, long now)
 	{
+		fade.start = acquire(fade, slot) ? Math.max(now, clock.getAsLong()) : now;
+	}
+
+	/** Fetches the replacement sprite, and returns whether there is one. The animation has no start until this is done. */
+	private boolean acquire(Fade fade, Widget slot)
+	{
 		fade.begun = true;
-		fade.start = now;
 		// The native sprite is only suppressed if there is a replacement ready to draw; otherwise this only fades
 		fade.sprite = fade.scaleDuration == 0 ? null : scaleIn.sprite(slot);
 		fade.duration = fade.sprite == null ? fade.fadeDuration : Math.max(fade.fadeDuration, fade.scaleDuration);
+		return fade.sprite != null;
 	}
 
 	/** Advances every begun fade; call each frame before widgets are drawn. */
@@ -221,30 +239,28 @@ class InventoryFadeIn
 
 		final Widget items = InventorySlots.active(client);
 		final boolean visible = items != null && !items.isHidden();
+		final boolean spriteFetched = bindPending(items, visible, now);
+		// Those bound together start together, once every sprite they needed has been fetched
+		final long started = spriteFetched ? Math.max(now, clock.getAsLong()) : now;
 		for (Iterator<Map.Entry<Integer, Fade>> it = fades.entrySet().iterator(); it.hasNext(); )
 		{
 			final Map.Entry<Integer, Fade> entry = it.next();
 			final Fade fade = entry.getValue();
-			final Widget slot = items == null ? null : items.getChild(entry.getKey());
 			if (!fade.begun)
 			{
-				if (!visible || now - fade.registered > PENDING_TIMEOUT_NANOS)
-				{
-					it.remove();
-				}
-				else if (slot != null && slot.getParentId() == InterfaceID.Bankside.ITEMS && matches(fade, slot))
-				{
-					// The inventory script does not announce redraws beside the bank, so bind once the slot shows its item
-					begin(fade, slot, now);
-					if (step(fade, slot, !slot.isHidden(), now))
-					{
-						it.remove();
-					}
-				}
 				continue;
 			}
 
-			if (slot == null)
+			final Widget slot = items == null ? null : items.getChild(entry.getKey());
+			if (fade.start == NOT_STARTED)
+			{
+				fade.start = started;
+				if (step(fade, slot, !slot.isHidden(), started))
+				{
+					it.remove();
+				}
+			}
+			else if (slot == null)
 			{
 				// The widgets have been torn down, so there is nothing left to restore
 				if (fade.sprite != null)
@@ -264,6 +280,36 @@ class InventoryFadeIn
 				it.remove();
 			}
 		}
+	}
+
+	/**
+	 * Drops pending fades that can no longer begin and binds those whose slot now shows its item,
+	 * without starting them. Returns whether any of them needed a sprite.
+	 */
+	private boolean bindPending(Widget items, boolean visible, long now)
+	{
+		boolean spriteFetched = false;
+		for (Iterator<Map.Entry<Integer, Fade>> it = fades.entrySet().iterator(); it.hasNext(); )
+		{
+			final Map.Entry<Integer, Fade> entry = it.next();
+			final Fade fade = entry.getValue();
+			if (fade.begun)
+			{
+				continue;
+			}
+
+			final Widget slot = items == null ? null : items.getChild(entry.getKey());
+			if (!visible || now - fade.registered > PENDING_TIMEOUT_NANOS)
+			{
+				it.remove();
+			}
+			else if (slot != null && slot.getParentId() == InterfaceID.Bankside.ITEMS && matches(fade, slot))
+			{
+				// The inventory script does not announce redraws beside the bank, so bind once the slot shows its item
+				spriteFetched |= acquire(fade, slot);
+			}
+		}
+		return spriteFetched;
 	}
 
 	/** Applies the fade's current opacity to the slot, and returns whether the fade has finished. */
