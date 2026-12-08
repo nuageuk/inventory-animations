@@ -235,42 +235,40 @@ public class InventoryAnimationsPlugin extends Plugin
 		final long now = System.nanoTime();
 		for (int slot : changes.changed)
 		{
-			fadeOut.cancel(base + slot);
-			if (!changes.appeared.contains(slot))
-			{
-				fadeIn.cancel(base + slot);
-			}
-		}
-		for (int slot : changes.changed)
-		{
-			final Consumption consumption = equipment ? null : consumptions.remove(slot);
+			final int key = base + slot;
 			final Item before = changes.before.get(slot);
+			final boolean appeared = changes.appeared.contains(slot);
+			final Consumption consumption = equipment ? null : consumptions.remove(slot);
 			final boolean consumed = consumption != null && before != null && before.getId() == consumption.itemId
 				&& client.getTickCount() - consumption.tick <= CONSUMPTION_TICKS
 				&& (consumption.food ? config.animateFood() : config.animatePotions());
+			// A worn item that changes into another of its family, as with charges or degrading, is not being equipped
+			final boolean variant = equipment && appeared && before != null
+				&& ItemVariationMapping.map(before.getId()) == ItemVariationMapping.map(items[slot].getId());
+
+			fadeOut.cancel(key);
+			if (!appeared || variant)
+			{
+				fadeIn.cancel(key);
+			}
+
 			if (consumed && changes.removed.containsKey(slot) && consumption.food)
 			{
-				fadeOut.addEaten(slot, before, now);
+				fadeOut.addEaten(key, before, now);
 			}
-			else if (consumed && changes.appeared.contains(slot))
+			else if (consumed && appeared || variant && config.fadeOut())
 			{
-				fadeOut.addConsumed(slot, before, items[slot].getId(), now);
+				fadeOut.addConsumed(key, before, items[slot].getId(), now);
 			}
 			else if (changes.removed.containsKey(slot))
 			{
-				fadeOut.add(base + slot, changes.removed.get(slot), now);
+				fadeOut.add(key, changes.removed.get(slot), now);
 			}
-		}
-		for (int slot : changes.appeared)
-		{
-			// Worn items that gain or lose a charge or degrade change id in place, which is not an item being equipped
-			final Item before = changes.before.get(slot);
-			if (equipment && before != null && ItemVariationMapping.map(before.getId()) == ItemVariationMapping.map(items[slot].getId()))
+
+			if (appeared && !variant)
 			{
-				fadeIn.cancel(base + slot);
-				continue;
+				fadeIn.expect(key, items[slot].getId(), now);
 			}
-			fadeIn.expect(base + slot, items[slot].getId(), now);
 		}
 		changes.increased.forEach(slot -> fadeIn.pulse(base + slot, items[slot], true, now));
 		changes.decreased.forEach(slot -> fadeIn.pulse(base + slot, items[slot], false, now));

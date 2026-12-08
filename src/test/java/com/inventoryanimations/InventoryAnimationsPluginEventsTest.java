@@ -404,14 +404,37 @@ public class InventoryAnimationsPluginEventsTest
 	}
 
 	@Test
-	public void aWornItemLosingAChargeIsNotEquippedAgain()
+	public void aWornItemLosingAChargeCrossfadesInsteadOfBeingEquippedAgain()
 	{
 		wornSlots(EquipmentInventorySlot.AMULET.getSlotIdx(), GLORY_4);
 		wornSlots(EquipmentInventorySlot.AMULET.getSlotIdx(), GLORY_3);
 
-		verify(fadeIn, never()).expect(eq(InventorySlots.EQUIPMENT_KEY + 2), eq(GLORY_3), anyLong());
+		final int amulet = InventorySlots.EQUIPMENT_KEY + 2;
+		verify(fadeIn, never()).expect(eq(amulet), eq(GLORY_3), anyLong());
+		verify(fadeIn).cancel(amulet);
+		verify(fadeOut).addConsumed(eq(amulet), org.mockito.ArgumentMatchers.argThat(item -> item.getId() == GLORY_4), eq(GLORY_3), anyLong());
 		verify(fadeOut, never()).add(anyInt(), org.mockito.ArgumentMatchers.any(), anyLong());
-		verify(fadeIn).cancel(InventorySlots.EQUIPMENT_KEY + 2);
+	}
+
+	@Test
+	public void swappingBetweenCosmeticVariantsOfAnItemIsNotHidden()
+	{
+		// An abyssal whip and its volcanic recolour are one family, but swapping them is a visible change
+		wornSlots(EquipmentInventorySlot.WEAPON.getSlotIdx(), 4151);
+		wornSlots(EquipmentInventorySlot.WEAPON.getSlotIdx(), 12773);
+
+		verify(fadeOut).addConsumed(eq(WEAPON), org.mockito.ArgumentMatchers.any(), eq(12773), anyLong());
+	}
+
+	@Test
+	public void noCrossfadeIsDrawnForAChargeChangeWhenFadeOutIsOff()
+	{
+		doReturn(false).when(config).fadeOut();
+		wornSlots(EquipmentInventorySlot.AMULET.getSlotIdx(), GLORY_4);
+		wornSlots(EquipmentInventorySlot.AMULET.getSlotIdx(), GLORY_3);
+
+		verify(fadeOut, never()).addConsumed(anyInt(), org.mockito.ArgumentMatchers.any(), anyInt(), anyLong());
+		verify(fadeIn, never()).expect(eq(InventorySlots.EQUIPMENT_KEY + 2), eq(GLORY_3), anyLong());
 	}
 
 	@Test
