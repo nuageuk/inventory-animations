@@ -25,26 +25,27 @@
  */
 package com.inventoryanimations;
 
+import java.awt.Dimension;
 import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 import javax.inject.Inject;
 import net.runelite.api.Client;
-import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.widgets.Widget;
 import net.runelite.client.game.ItemManager;
 import net.runelite.client.ui.overlay.Overlay;
+import net.runelite.client.ui.overlay.OverlayLayer;
+import net.runelite.client.ui.overlay.OverlayPosition;
 
 /**
  * Draws a scaled copy of an item over a slot whose native sprite is being held invisible.
  * It only draws what {@link InventoryFadeIn} tells it to, so the two can never disagree about whether
- * the item is on screen. Each slot is drawn by the overlay of the interface it belongs to, and only while
- * that interface is the one on screen. The slot widget itself is never resized or moved.
+ * the item is on screen. It is drawn in RuneLite's layer above all widgets, after everything native has been painted,
+ * and only draws slots of the interface that is on screen. The slot widget itself is never resized or moved.
  * Must be used from the client thread.
  */
-class InventoryScaleInOverlay
+class InventoryScaleInOverlay extends Overlay
 {
 	private static class Scaled
 	{
@@ -52,7 +53,7 @@ class InventoryScaleInOverlay
 		private BufferedImage sprite;
 		private float scale;
 		private float alpha;
-		/** When a frame was first begun without this having been drawn since, which is only tracked beside the bank. */
+		/** When a frame was first begun without this having been drawn since. */
 		private long undrawnSince = DRAWN;
 		private boolean stalled;
 	}
@@ -67,19 +68,14 @@ class InventoryScaleInOverlay
 	private final Client client;
 	private final ItemManager itemManager;
 	private final Map<Integer, Scaled> scaled = new HashMap<>();
-	private final List<Overlay> overlays = InterfaceOverlay.forInventories("InventoryScaleIn", this::draw);
 
 	@Inject
 	InventoryScaleInOverlay(Client client, ItemManager itemManager)
 	{
 		this.client = client;
 		this.itemManager = itemManager;
-	}
-
-	/** The overlays to register, one for each inventory interface. */
-	List<Overlay> overlays()
-	{
-		return overlays;
+		setPosition(OverlayPosition.DYNAMIC);
+		setLayer(OverlayLayer.ABOVE_WIDGETS);
 	}
 
 	/** Returns the sprite for the slot's current contents, or null if it has not been drawn yet. */
@@ -116,21 +112,18 @@ class InventoryScaleInOverlay
 	}
 
 	/**
-	 * Call at the start of each frame. The overlay beside the bank is drawn by RuneLite's layer above all widgets,
+	 * Call at the start of each frame. This overlay is drawn by RuneLite's layer above all widgets,
 	 * which not every interface layout is known to draw, so a sprite that goes unseen for a while is reported.
 	 */
 	void beginFrame(long now)
 	{
 		for (Scaled entry : scaled.values())
 		{
-			if (entry.slot.getParentId() == InterfaceID.Bankside.ITEMS)
+			if (entry.undrawnSince == DRAWN)
 			{
-				if (entry.undrawnSince == DRAWN)
-				{
-					entry.undrawnSince = now;
-				}
-				entry.stalled = now - entry.undrawnSince >= STALL_NANOS;
+				entry.undrawnSince = now;
 			}
+			entry.stalled = now - entry.undrawnSince >= STALL_NANOS;
 		}
 	}
 
@@ -141,12 +134,13 @@ class InventoryScaleInOverlay
 		return entry != null && entry.stalled;
 	}
 
-	void draw(Graphics2D graphics, int container)
+	@Override
+	public Dimension render(Graphics2D graphics)
 	{
 		for (Scaled entry : scaled.values())
 		{
-			// Only the slots of the interface being drawn, and only if that is the inventory the player is looking at
-			if (entry.slot.getParentId() != container || !InventorySlots.isActive(client, entry.slot) || entry.slot.isHidden())
+			// Only the slots of the inventory the player is looking at, not the one hidden behind the bank
+			if (!InventorySlots.isActive(client, entry.slot) || entry.slot.isHidden())
 			{
 				continue;
 			}
@@ -155,5 +149,6 @@ class InventoryScaleInOverlay
 			entry.undrawnSince = DRAWN;
 			entry.stalled = false;
 		}
+		return null;
 	}
 }
