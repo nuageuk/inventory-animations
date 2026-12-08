@@ -29,19 +29,30 @@ import net.runelite.api.Client;
 import net.runelite.api.EquipmentInventorySlot;
 import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.widgets.Widget;
+import net.runelite.api.widgets.WidgetUtil;
 
 /**
  * Finds the slots on screen. Each animated slot has a key: inventory slots use their index, and equipment slots
  * use {@link #EQUIPMENT_KEY} plus their {@link EquipmentInventorySlot} index, so the two never collide.
- * The inventory slots are beside the bank or the equipment stats screen while either is open, and in the inventory tab otherwise.
+ * The inventory slots are in a panel beside the bank, equipment stats screen, shop, deposit box, Grand Exchange or death's coffer while one is open,
+ * and in the inventory tab otherwise. Only widgets that show the player's own inventory are listed, never the stock, offers or storage beside them.
  */
 final class InventorySlots
 {
 	/** How long an animation waits for the client to redraw its slot before giving up on it. */
 	static final long REDRAW_TIMEOUT_NANOS = 1_000_000_000L;
 
-	/** The inventories shown beside the bank and the equipment stats screen, in place of the inventory tab. */
-	private static final int[] SIDE_INVENTORIES = {InterfaceID.Bankside.ITEMS, InterfaceID.EquipmentSide.ITEMS};
+	/**
+	 * The inventories shown in place of the inventory tab, each a container of slots in inventory order. Their empty slots differ:
+	 * hidden or visible with the empty slot item, or visible and holding nothing.
+	 */
+	private static final int[] SIDE_INVENTORIES = {
+		InterfaceID.Bankside.ITEMS, InterfaceID.EquipmentSide.ITEMS, InterfaceID.Shopside.ITEMS, InterfaceID.BankDepositbox.INVENTORY,
+		InterfaceID.GeOffersSide.ITEMS, InterfaceID.GePricecheckerSide.ITEMS, InterfaceID.DeathCofferSide.ITEMS
+	};
+
+	/** What a trade shows instead of the inventory, during which nothing is animated. */
+	private static final int[] TRADING = {InterfaceID.Tradeside.SIDE_LAYER, InterfaceID.Trademain.CONTAINER};
 
 	/** The key of the first equipment slot, which is above every inventory slot. */
 	static final int EQUIPMENT_KEY = 100;
@@ -74,18 +85,61 @@ final class InventorySlots
 	{
 	}
 
-	/** Returns the widget holding the inventory slots the player is looking at, or null if there is none. */
+	/** Returns the widget holding the inventory slots the player is looking at, or null if there is none or a trade is open. */
 	static Widget active(Client client)
 	{
-		return client.getWidget(activeId(client));
+		return isShown(client, TRADING) ? null : client.getWidget(activeId(client));
+	}
+
+	/** Whether the widget is one of the inventories that stand in for the inventory tab. */
+	static boolean isSideInventory(int widgetId)
+	{
+		return contains(SIDE_INVENTORIES, widgetId);
+	}
+
+	/** Whether the interface group holds one of them. */
+	static boolean isSideInventoryGroup(int groupId)
+	{
+		for (int id : SIDE_INVENTORIES)
+		{
+			if (WidgetUtil.componentToInterface(id) == groupId)
+			{
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private static boolean contains(int[] ids, int id)
+	{
+		for (int candidate : ids)
+		{
+			if (candidate == id)
+			{
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private static boolean isShown(Client client, int... ids)
+	{
+		for (int id : ids)
+		{
+			final Widget widget = client.getWidget(id);
+			if (widget != null && !widget.isHidden())
+			{
+				return true;
+			}
+		}
+		return false;
 	}
 
 	private static int activeId(Client client)
 	{
 		for (int id : SIDE_INVENTORIES)
 		{
-			final Widget side = client.getWidget(id);
-			if (side != null && !side.isHidden())
+			if (isShown(client, id))
 			{
 				return id;
 			}
@@ -122,10 +176,10 @@ final class InventorySlots
 		return null;
 	}
 
+	/** Whether the bank or a deposit box is open. */
 	static boolean isBanking(Client client)
 	{
-		final Widget bankside = client.getWidget(InterfaceID.Bankside.ITEMS);
-		return bankside != null && !bankside.isHidden();
+		return isShown(client, InterfaceID.Bankside.ITEMS, InterfaceID.BankDepositbox.INVENTORY);
 	}
 
 	/** Whether the widget is the one on screen for the key, rather than one hidden behind it. */
@@ -135,7 +189,7 @@ final class InventorySlots
 		{
 			return widget(client, null, key) == slot;
 		}
-		return slot.getParentId() == activeId(client);
+		return !isShown(client, TRADING) && slot.getParentId() == activeId(client);
 	}
 
 	/** Empty inventory slots are hidden, but those beside the bank are instead drawn showing the empty slot item. */
