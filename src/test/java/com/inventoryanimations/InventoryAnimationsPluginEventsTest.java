@@ -634,4 +634,18 @@ public class InventoryAnimationsPluginEventsTest
 		verify(fadeIn).transition(eq(ITEM_SLOT + 1), org.mockito.ArgumentMatchers.argThat(item -> is(item, DOSE_3)), org.mockito.ArgumentMatchers.argThat(item -> is(item, DOSE_2)), eq(InventoryFadeIn.Kind.DRINKING), anyLong());
 		verify(fadeIn, never()).expect(anyInt(), anyInt(), anyLong());
 	}
+
+	@Test
+	public void anExpiredEatClickDoesNotMakeAReplacementOutOfALookalikeLeavingAnotherSlot()
+	{
+		when(client.getTickCount()).thenReturn(10);
+		inventory(new Item(PIE, 1), new Item(HALF_PIE, 1));
+		click("Eat", PIE);
+		when(client.getTickCount()).thenReturn(13);
+		// Too late to be that click's doing, so this is taken for the half pie moving, as it would be without any click
+		inventory(new Item(HALF_PIE, 1), EMPTY);
+
+		assertNotTakenForConsumption();
+		verify(fadeIn, never()).expect(anyInt(), eq(HALF_PIE), anyLong());
+	}
 }
