@@ -211,4 +211,98 @@ public class MisplacedGhostTest extends PluginHarness
 		assertGhostAt(canvas, 6);
 		assertNative(frame(2000), 0, 1, 2, 3, 4, 5, 6, 7);
 	}
+
+	@Test
+	public void anItemMovedAndEquippedOverAWornOneIsReplacedInPlaceWithNoGhost() throws Exception
+	{
+		// Equipping swaps the worn item into the slot the clicked one was in, so on screen the item is replaced where it was moved to
+		have(EMPTY_ID, EMPTY_ID, EMPTY_ID, SWORD);
+		display(3, EMPTY_ID);
+		display(6, SWORD);
+		click("Wear", 6, SWORD);
+		update(EMPTY_ID, EMPTY_ID, EMPTY_ID, EMPTY_ID, EMPTY_ID, EMPTY_ID, SHARK);
+
+		final BufferedImage canvas = frame(20);
+		assertEquals("no ghost at the slot the container reported", 0, centre(canvas, 3));
+		assertNotEquals("no sword ghost over the item that arrived", WHITE, centre(canvas, 6));
+		assertNative(frame(2000), 0, 1, 2, 3, 4, 5, 6, 7);
+	}
+
+	@Test
+	public void theSameWhenTheClientHasNotYetRedrawnTheMove() throws Exception
+	{
+		have(EMPTY_ID, EMPTY_ID, EMPTY_ID, SWORD);
+		click("Wear", 6, SWORD);
+		update(EMPTY_ID, EMPTY_ID, EMPTY_ID, EMPTY_ID, EMPTY_ID, EMPTY_ID, SHARK);
+
+		final BufferedImage canvas = frame(20);
+		assertEquals("the widget still showed the sword at slot 3, but the click shows it was at slot 6", 0, centre(canvas, 3));
+		assertNotEquals(WHITE, centre(canvas, 6));
+	}
+
+	@Test
+	public void withoutAClickAnItemSeenWhereAnotherArrivedHasNoGhostEither() throws Exception
+	{
+		have(EMPTY_ID, EMPTY_ID, EMPTY_ID, SWORD);
+		display(3, EMPTY_ID);
+		display(6, SWORD);
+		update(EMPTY_ID, EMPTY_ID, EMPTY_ID, EMPTY_ID, EMPTY_ID, EMPTY_ID, SHARK);
+
+		assertEquals(0, centre(frame(20), 3));
+	}
+
+	@Test
+	public void aClickShowsWhereAnItemWasMovedWhenNothingArrivesThere() throws Exception
+	{
+		// Equipping into an empty worn slot, before the client has redrawn the move
+		have(EMPTY_ID, EMPTY_ID, EMPTY_ID, SWORD);
+		click("Wear", 6, SWORD);
+		update();
+
+		final BufferedImage canvas = frame(20);
+		assertGhostAt(canvas, 6);
+		assertEquals(0, centre(canvas, 3));
+	}
+
+	@Test
+	public void aClickOnTheSlotTheItemLeftFromChangesNothing() throws Exception
+	{
+		have(EMPTY_ID, EMPTY_ID, EMPTY_ID, SWORD);
+		click("Wear", 3, SWORD);
+		update();
+
+		assertGhostAt(frame(20), 3);
+	}
+
+	@Test
+	public void aClickTooLongAgoIsNotEvidence() throws Exception
+	{
+		have(EMPTY_ID, EMPTY_ID, EMPTY_ID, SWORD);
+		click("Wear", 6, SWORD);
+		tick += 3;
+		update();
+
+		assertGhostAt(frame(20), 3);
+	}
+
+	@Test
+	public void aClickOnAnotherItemIsNotEvidence() throws Exception
+	{
+		have(EMPTY_ID, EMPTY_ID, EMPTY_ID, SWORD, EMPTY_ID, EMPTY_ID, PIE);
+		click("Wear", 6, PIE);
+		update(EMPTY_ID, EMPTY_ID, EMPTY_ID, EMPTY_ID, EMPTY_ID, EMPTY_ID, PIE);
+
+		assertGhostAt(frame(20), 3);
+	}
+
+	@Test
+	public void aClickOnAnIdenticalItemThatStayedIsNotEvidence() throws Exception
+	{
+		have(EMPTY_ID, EMPTY_ID, EMPTY_ID, SWORD, EMPTY_ID, EMPTY_ID, SWORD);
+		click("Wear", 6, SWORD);
+		update(EMPTY_ID, EMPTY_ID, EMPTY_ID, EMPTY_ID, EMPTY_ID, EMPTY_ID, SWORD);
+
+		assertGhostAt(frame(20), 3);
+		assertEquals("the sword that stayed is not covered", 0, centre(frame(20), 6));
+	}
 }
