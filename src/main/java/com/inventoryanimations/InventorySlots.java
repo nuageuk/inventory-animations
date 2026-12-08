@@ -34,7 +34,7 @@ import net.runelite.api.widgets.WidgetUtil;
 /**
  * Finds the slots on screen. Each animated slot has a key: inventory slots use their index, and equipment slots
  * use {@link #EQUIPMENT_KEY} plus their {@link EquipmentInventorySlot} index, so the two never collide.
- * The inventory slots are in a panel beside the bank, equipment stats screen, shop, deposit box, Grand Exchange or death's coffer while one is open,
+ * The inventory slots are in a panel beside the bank (or its worn equipment view), equipment stats screen, shop, deposit box, Grand Exchange or death's coffer while one is open,
  * and in the inventory tab otherwise. Only widgets that show the player's own inventory are listed, never the stock, offers or storage beside them.
  */
 final class InventorySlots
@@ -44,10 +44,11 @@ final class InventorySlots
 
 	/**
 	 * The inventories shown in place of the inventory tab, each a container of slots in inventory order. Their empty slots differ:
-	 * hidden or visible with the empty slot item, or visible and holding nothing.
+	 * hidden or visible with the empty slot item, or visible and holding nothing. The bank shows its worn equipment view with
+	 * {@link InterfaceID.Bankside#WORNOPS} in place of {@link InterfaceID.Bankside#ITEMS}, which is then hidden.
 	 */
 	private static final int[] SIDE_INVENTORIES = {
-		InterfaceID.Bankside.ITEMS, InterfaceID.EquipmentSide.ITEMS, InterfaceID.Shopside.ITEMS, InterfaceID.BankDepositbox.INVENTORY,
+		InterfaceID.Bankside.ITEMS, InterfaceID.Bankside.WORNOPS, InterfaceID.EquipmentSide.ITEMS, InterfaceID.Shopside.ITEMS, InterfaceID.BankDepositbox.INVENTORY,
 		InterfaceID.GeOffersSide.ITEMS, InterfaceID.GePricecheckerSide.ITEMS, InterfaceID.DeathCofferSide.ITEMS
 	};
 
@@ -63,22 +64,22 @@ final class InventorySlots
 	/** The item icon is the second child of each equipment slot's layer. */
 	private static final int EQUIPMENT_ICON_CHILD = 1;
 
-	/** Per equipment slot, the layer in the worn equipment tab, the equipment stats screen, and the bank. */
+	/** Per equipment slot, the layer in the worn equipment tab, the equipment stats screen, the bank and the deposit box. */
 	private static final int[][] EQUIPMENT_LAYERS = new int[EquipmentInventorySlot.AMMO.getSlotIdx() + 1][];
 
 	static
 	{
-		EQUIPMENT_LAYERS[EquipmentInventorySlot.HEAD.getSlotIdx()] = new int[]{InterfaceID.Wornitems.SLOT0, InterfaceID.Equipment.SLOT0, InterfaceID.Bankmain.WORNSLOT0};
-		EQUIPMENT_LAYERS[EquipmentInventorySlot.CAPE.getSlotIdx()] = new int[]{InterfaceID.Wornitems.SLOT1, InterfaceID.Equipment.SLOT1, InterfaceID.Bankmain.WORNSLOT1};
-		EQUIPMENT_LAYERS[EquipmentInventorySlot.AMULET.getSlotIdx()] = new int[]{InterfaceID.Wornitems.SLOT2, InterfaceID.Equipment.SLOT2, InterfaceID.Bankmain.WORNSLOT2};
-		EQUIPMENT_LAYERS[EquipmentInventorySlot.WEAPON.getSlotIdx()] = new int[]{InterfaceID.Wornitems.SLOT3, InterfaceID.Equipment.SLOT3, InterfaceID.Bankmain.WORNSLOT3};
-		EQUIPMENT_LAYERS[EquipmentInventorySlot.BODY.getSlotIdx()] = new int[]{InterfaceID.Wornitems.SLOT4, InterfaceID.Equipment.SLOT4, InterfaceID.Bankmain.WORNSLOT4};
-		EQUIPMENT_LAYERS[EquipmentInventorySlot.SHIELD.getSlotIdx()] = new int[]{InterfaceID.Wornitems.SLOT5, InterfaceID.Equipment.SLOT5, InterfaceID.Bankmain.WORNSLOT5};
-		EQUIPMENT_LAYERS[EquipmentInventorySlot.LEGS.getSlotIdx()] = new int[]{InterfaceID.Wornitems.SLOT7, InterfaceID.Equipment.SLOT7, InterfaceID.Bankmain.WORNSLOT7};
-		EQUIPMENT_LAYERS[EquipmentInventorySlot.GLOVES.getSlotIdx()] = new int[]{InterfaceID.Wornitems.SLOT9, InterfaceID.Equipment.SLOT9, InterfaceID.Bankmain.WORNSLOT9};
-		EQUIPMENT_LAYERS[EquipmentInventorySlot.BOOTS.getSlotIdx()] = new int[]{InterfaceID.Wornitems.SLOT10, InterfaceID.Equipment.SLOT10, InterfaceID.Bankmain.WORNSLOT10};
-		EQUIPMENT_LAYERS[EquipmentInventorySlot.RING.getSlotIdx()] = new int[]{InterfaceID.Wornitems.SLOT12, InterfaceID.Equipment.SLOT12, InterfaceID.Bankmain.WORNSLOT12};
-		EQUIPMENT_LAYERS[EquipmentInventorySlot.AMMO.getSlotIdx()] = new int[]{InterfaceID.Wornitems.SLOT13, InterfaceID.Equipment.SLOT13, InterfaceID.Bankmain.WORNSLOT13};
+		EQUIPMENT_LAYERS[EquipmentInventorySlot.HEAD.getSlotIdx()] = new int[]{InterfaceID.Wornitems.SLOT0, InterfaceID.Equipment.SLOT0, InterfaceID.Bankmain.WORNSLOT0, InterfaceID.BankDepositbox.SLOT0};
+		EQUIPMENT_LAYERS[EquipmentInventorySlot.CAPE.getSlotIdx()] = new int[]{InterfaceID.Wornitems.SLOT1, InterfaceID.Equipment.SLOT1, InterfaceID.Bankmain.WORNSLOT1, InterfaceID.BankDepositbox.SLOT1};
+		EQUIPMENT_LAYERS[EquipmentInventorySlot.AMULET.getSlotIdx()] = new int[]{InterfaceID.Wornitems.SLOT2, InterfaceID.Equipment.SLOT2, InterfaceID.Bankmain.WORNSLOT2, InterfaceID.BankDepositbox.SLOT2};
+		EQUIPMENT_LAYERS[EquipmentInventorySlot.WEAPON.getSlotIdx()] = new int[]{InterfaceID.Wornitems.SLOT3, InterfaceID.Equipment.SLOT3, InterfaceID.Bankmain.WORNSLOT3, InterfaceID.BankDepositbox.SLOT3};
+		EQUIPMENT_LAYERS[EquipmentInventorySlot.BODY.getSlotIdx()] = new int[]{InterfaceID.Wornitems.SLOT4, InterfaceID.Equipment.SLOT4, InterfaceID.Bankmain.WORNSLOT4, InterfaceID.BankDepositbox.SLOT4};
+		EQUIPMENT_LAYERS[EquipmentInventorySlot.SHIELD.getSlotIdx()] = new int[]{InterfaceID.Wornitems.SLOT5, InterfaceID.Equipment.SLOT5, InterfaceID.Bankmain.WORNSLOT5, InterfaceID.BankDepositbox.SLOT5};
+		EQUIPMENT_LAYERS[EquipmentInventorySlot.LEGS.getSlotIdx()] = new int[]{InterfaceID.Wornitems.SLOT7, InterfaceID.Equipment.SLOT7, InterfaceID.Bankmain.WORNSLOT7, InterfaceID.BankDepositbox.SLOT7};
+		EQUIPMENT_LAYERS[EquipmentInventorySlot.GLOVES.getSlotIdx()] = new int[]{InterfaceID.Wornitems.SLOT9, InterfaceID.Equipment.SLOT9, InterfaceID.Bankmain.WORNSLOT9, InterfaceID.BankDepositbox.SLOT9};
+		EQUIPMENT_LAYERS[EquipmentInventorySlot.BOOTS.getSlotIdx()] = new int[]{InterfaceID.Wornitems.SLOT10, InterfaceID.Equipment.SLOT10, InterfaceID.Bankmain.WORNSLOT10, InterfaceID.BankDepositbox.SLOT10};
+		EQUIPMENT_LAYERS[EquipmentInventorySlot.RING.getSlotIdx()] = new int[]{InterfaceID.Wornitems.SLOT12, InterfaceID.Equipment.SLOT12, InterfaceID.Bankmain.WORNSLOT12, InterfaceID.BankDepositbox.SLOT12};
+		EQUIPMENT_LAYERS[EquipmentInventorySlot.AMMO.getSlotIdx()] = new int[]{InterfaceID.Wornitems.SLOT13, InterfaceID.Equipment.SLOT13, InterfaceID.Bankmain.WORNSLOT13, InterfaceID.BankDepositbox.SLOT13};
 	}
 
 	private InventorySlots()
@@ -179,7 +180,7 @@ final class InventorySlots
 	/** Whether the bank or a deposit box is open. */
 	static boolean isBanking(Client client)
 	{
-		return isShown(client, InterfaceID.Bankside.ITEMS, InterfaceID.BankDepositbox.INVENTORY);
+		return isShown(client, InterfaceID.Bankside.ITEMS, InterfaceID.Bankside.WORNOPS, InterfaceID.BankDepositbox.INVENTORY);
 	}
 
 	/** Whether the widget is the one on screen for the key, rather than one hidden behind it. */
