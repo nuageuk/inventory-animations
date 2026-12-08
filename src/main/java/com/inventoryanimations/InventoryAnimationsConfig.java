@@ -38,20 +38,9 @@ public interface InventoryAnimationsConfig extends Config
 	String GROUP = "inventoryanimations";
 
 	@ConfigItem(
-		keyName = "animateWhileBanking",
-		name = "Animate while banking",
-		description = "Also animate the inventory beside the bank. The bank's own items are never animated",
-		position = 1
-	)
-	default boolean animateWhileBanking()
-	{
-		return true;
-	}
-
-	@ConfigItem(
 		keyName = "animateEquipment",
 		name = "Animate equipment",
-		description = "Also animate items being equipped and unequipped in the worn equipment, equipment stats and bank equipment interfaces",
+		description = "Animate items being worn and removed, in the worn equipment, equipment stats and bank equipment views",
 		position = 1
 	)
 	default boolean animateEquipment()
@@ -62,8 +51,8 @@ public interface InventoryAnimationsConfig extends Config
 	@ConfigItem(
 		keyName = "animateFood",
 		name = "Animate eating",
-		description = "Show food being eaten with bites taken out of it, and partly eaten food changing into what remains. Uses the fade out settings",
-		position = 1
+		description = "Show eaten food with bites taken out of it, and partly eaten food changing into what remains. Uses the fade out duration and visibility",
+		position = 2
 	)
 	default boolean animateFood()
 	{
@@ -73,53 +62,64 @@ public interface InventoryAnimationsConfig extends Config
 	@ConfigItem(
 		keyName = "animatePotions",
 		name = "Animate drinking",
-		description = "Show a drunk potion fading into the next dose or the empty container. Uses the fade out settings",
-		position = 1
+		description = "Show a drunk potion fading into its next dose or empty container. Uses the fade out duration and visibility",
+		position = 3
 	)
 	default boolean animatePotions()
 	{
 		return true;
 	}
 
+	@ConfigItem(
+		keyName = "animateWhileBanking",
+		name = "Animate while banking",
+		description = "Also animate the inventory and equipment while the bank is open. The bank's own items are never animated",
+		position = 4
+	)
+	default boolean animateWhileBanking()
+	{
+		return true;
+	}
+
 	@ConfigSection(
 		name = "Fade in",
-		description = "Items appearing in the inventory",
-		position = 1
+		description = "Items appearing in the inventory or equipment",
+		position = 6
 	)
 	String FADE_IN_SECTION = "fadeInSection";
 
 	@ConfigSection(
 		name = "Fade out",
-		description = "Items leaving the inventory",
-		position = 2
+		description = "Items leaving the inventory or equipment",
+		position = 7
 	)
 	String FADE_OUT_SECTION = "fadeOutSection";
 
 	@ConfigSection(
 		name = "Scale in",
-		description = "Items appearing in the inventory",
-		position = 3
+		description = "Items appearing in the inventory or equipment",
+		position = 8
 	)
 	String SCALE_IN_SECTION = "scaleInSection";
 
 	@ConfigSection(
 		name = "Scale out",
-		description = "Items leaving the inventory",
-		position = 4
+		description = "Items leaving the inventory or equipment",
+		position = 9
 	)
 	String SCALE_OUT_SECTION = "scaleOutSection";
 
 	@ConfigSection(
 		name = "Stack increase pulse",
 		description = "Stacks that gain items",
-		position = 5
+		position = 10
 	)
 	String PULSE_UP_SECTION = "pulseUpSection";
 
 	@ConfigSection(
 		name = "Stack decrease pulse",
 		description = "Stacks that lose items",
-		position = 6
+		position = 11
 	)
 	String PULSE_DOWN_SECTION = "pulseDownSection";
 
@@ -127,7 +127,7 @@ public interface InventoryAnimationsConfig extends Config
 		keyName = "easing",
 		name = "Easing",
 		description = "How the fade and scale animations accelerate over their duration",
-		position = 0
+		position = 5
 	)
 	default Easing easing()
 	{
@@ -137,7 +137,7 @@ public interface InventoryAnimationsConfig extends Config
 	@ConfigItem(
 		keyName = "fadeIn",
 		name = "Enabled",
-		description = "Fade items in when they appear in the inventory",
+		description = "Fade items in when they appear in the inventory or equipment",
 		section = FADE_IN_SECTION,
 		position = 0
 	)
@@ -177,7 +177,7 @@ public interface InventoryAnimationsConfig extends Config
 	@ConfigItem(
 		keyName = "fadeOut",
 		name = "Enabled",
-		description = "Fade items out when they leave the inventory",
+		description = "Fade items out when they leave the inventory or equipment",
 		section = FADE_OUT_SECTION,
 		position = 0
 	)
@@ -217,7 +217,7 @@ public interface InventoryAnimationsConfig extends Config
 	@ConfigItem(
 		keyName = "scaleIn",
 		name = "Enabled",
-		description = "Grow items to full size as they appear in the inventory, alongside any fade",
+		description = "Grow items to full size as they appear, alongside any fade",
 		section = SCALE_IN_SECTION,
 		position = 0
 	)
@@ -257,7 +257,7 @@ public interface InventoryAnimationsConfig extends Config
 	@ConfigItem(
 		keyName = "scaleOut",
 		name = "Enabled",
-		description = "Shrink items as they leave the inventory, alongside any fade",
+		description = "Shrink items as they leave, alongside any fade",
 		section = SCALE_OUT_SECTION,
 		position = 0
 	)

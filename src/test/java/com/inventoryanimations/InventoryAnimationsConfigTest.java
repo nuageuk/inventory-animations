@@ -25,9 +25,16 @@
  */
 package com.inventoryanimations;
 
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.util.HashSet;
+import java.util.Set;
+import net.runelite.client.config.ConfigItem;
+import net.runelite.client.config.ConfigSection;
 import org.junit.Test;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.assertEquals;
 import static org.mockito.Mockito.CALLS_REAL_METHODS;
 import static org.mockito.Mockito.mock;
 
@@ -93,5 +100,39 @@ public class InventoryAnimationsConfigTest
 		assertTrue(config.scaleOut());
 		assertEquals(150, config.scaleOutDuration());
 		assertEquals(65, config.scaleOutEnd());
+	}
+
+	@Test
+	public void everythingShownAtTheTopOfThePanelHasItsOwnPosition() throws Exception
+	{
+		final Set<Integer> positions = new HashSet<>();
+		int shown = 0;
+		for (Method method : InventoryAnimationsConfig.class.getDeclaredMethods())
+		{
+			final ConfigItem item = method.getAnnotation(ConfigItem.class);
+			if (item != null && item.section().isEmpty())
+			{
+				shown++;
+				assertTrue(item.keyName(), positions.add(item.position()));
+			}
+		}
+		for (Field field : InventoryAnimationsConfig.class.getDeclaredFields())
+		{
+			final ConfigSection section = field.getAnnotation(ConfigSection.class);
+			if (section != null)
+			{
+				shown++;
+				assertTrue(section.name(), positions.add(section.position()));
+			}
+		}
+		assertEquals(shown, positions.size());
+	}
+
+	@Test
+	public void newTogglesDefaultToOn()
+	{
+		assertTrue(config.animateEquipment());
+		assertTrue(config.animateFood());
+		assertTrue(config.animatePotions());
 	}
 }
