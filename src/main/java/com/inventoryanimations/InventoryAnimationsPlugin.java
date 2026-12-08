@@ -178,8 +178,8 @@ public class InventoryAnimationsPlugin extends Plugin
 			clickedItem = event.getItemId();
 			clickedTick = client.getTickCount();
 		}
-		if (group == InterfaceID.BANKMAIN || group == InterfaceID.BANKSIDE && widget != InterfaceID.Bankside.ITEMS
-			|| group == InterfaceID.BANK_DEPOSITBOX && widget != InterfaceID.BankDepositbox.INVENTORY)
+		if (group == InterfaceID.BANKMAIN
+			|| (group == InterfaceID.BANKSIDE || group == InterfaceID.BANK_DEPOSITBOX) && !InventorySlots.isSideInventory(widget))
 		{
 			consumptions.clear();
 		}
