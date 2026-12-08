@@ -183,6 +183,7 @@ public class InventoryAnimationsPlugin extends Plugin
 	@Subscribe
 	public void onBeforeRender(BeforeRender event)
 	{
+		fadeOut.beginFrame();
 		fadeIn.update(System.nanoTime());
 	}
 

@@ -31,6 +31,7 @@ import java.awt.image.BufferedImage;
 import java.util.HashMap;
 import java.util.Map;
 import javax.inject.Inject;
+import net.runelite.api.Client;
 import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.widgets.Widget;
 import net.runelite.client.game.ItemManager;
@@ -40,8 +41,10 @@ import net.runelite.client.ui.overlay.OverlayPosition;
 
 /**
  * Draws a scaled copy of an item over a slot whose native sprite is being held invisible.
- * It only draws what {@link InventoryFadeIn} tells it to, once per frame, so the two can never disagree
- * about whether the item is on screen. The slot widget itself is never resized or moved.
+ * It only draws what {@link InventoryFadeIn} tells it to, so the two can never disagree about whether
+ * the item is on screen. Each entry is drawn once per {@link #show}, however many times the client
+ * draws the inventory interfaces in a frame, and only while its slot is on screen.
+ * The slot widget itself is never resized or moved.
  * Must be used from the client thread.
  */
 class InventoryScaleInOverlay extends Overlay
@@ -52,14 +55,18 @@ class InventoryScaleInOverlay extends Overlay
 		private BufferedImage sprite;
 		private float scale;
 		private float alpha;
+		/** Set by {@link #show} and cleared once drawn, so that a repeated draw of the same frame adds nothing. */
+		private boolean undrawn;
 	}
 
+	private final Client client;
 	private final ItemManager itemManager;
 	private final Map<Integer, Scaled> scaled = new HashMap<>();
 
 	@Inject
-	InventoryScaleInOverlay(ItemManager itemManager)
+	InventoryScaleInOverlay(Client client, ItemManager itemManager)
 	{
+		this.client = client;
 		this.itemManager = itemManager;
 		setPosition(OverlayPosition.DYNAMIC);
 		setLayer(OverlayLayer.MANUAL);
@@ -93,6 +100,7 @@ class InventoryScaleInOverlay extends Overlay
 		entry.sprite = sprite;
 		entry.scale = scale;
 		entry.alpha = alpha;
+		entry.undrawn = true;
 	}
 
 	void remove(int slot)
@@ -110,6 +118,13 @@ class InventoryScaleInOverlay extends Overlay
 
 		for (Scaled entry : scaled.values())
 		{
+			// The hidden inventory's draw hook runs beside the bank too, and its slots are not the ones on screen
+			if (!entry.undrawn || !InventorySlots.isActive(client, entry.slot) || entry.slot.isHidden())
+			{
+				continue;
+			}
+
+			entry.undrawn = false;
 			SlotSprite.draw(graphics, entry.sprite, entry.slot.getBounds(), entry.scale, entry.alpha);
 		}
 		return null;

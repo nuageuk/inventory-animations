@@ -166,6 +166,47 @@ public class InventoryFadeOutOverlayTest
 		assertBothGhostsAreDrawn(9, SHARK.getId(), SLOT, 379);
 	}
 
+	/** Draws a half transparent ghost through the overlay's draw hook onto a real canvas. */
+	private BufferedImage halfTransparentGhostCanvas()
+	{
+		doReturn(50).when(config).fadeOutVisibility();
+		doReturn(false).when(config).scaleOut();
+		when(itemManager.getImage(anyInt(), anyInt(), anyBoolean())).thenReturn(solid(0xFFFF0000));
+		overlay.add(SLOT, SHARK, System.nanoTime());
+		return new BufferedImage(300, 120, BufferedImage.TYPE_INT_ARGB);
+	}
+
+	@Test
+	public void drawingTheSameFrameTwiceAddsNothing()
+	{
+		final BufferedImage canvas = halfTransparentGhostCanvas();
+		final Graphics2D real = canvas.createGraphics();
+		overlay.beginFrame();
+
+		overlay.render(real);
+		final int once = canvas.getRGB(58, 76) >>> 24;
+		overlay.render(real);
+
+		// Both inventory hooks can fire in one frame, which must not composite the ghost twice
+		assertEquals(128, once, 2);
+		assertEquals(once, canvas.getRGB(58, 76) >>> 24);
+	}
+
+	@Test
+	public void drawsAgainInTheNextFrame()
+	{
+		final BufferedImage canvas = halfTransparentGhostCanvas();
+		final Graphics2D real = canvas.createGraphics();
+		overlay.beginFrame();
+		overlay.render(real);
+		final int once = canvas.getRGB(58, 76) >>> 24;
+
+		overlay.beginFrame();
+		overlay.render(real);
+
+		assertTrue(canvas.getRGB(58, 76) >>> 24 > once);
+	}
+
 	/** Opens the bank, whose neighbouring slots show the empty slot item rather than being hidden. */
 	private Widget openBank(int shownItemId)
 	{

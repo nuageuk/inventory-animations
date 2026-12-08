@@ -29,12 +29,14 @@ import java.awt.Dimension;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
+import net.runelite.api.Client;
 import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.widgets.Widget;
 import net.runelite.client.game.ItemManager;
 import net.runelite.client.ui.overlay.Overlay;
 import org.junit.Test;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -43,7 +45,8 @@ public class InventoryScaleInOverlayTest
 	private static final int RED = 0xFFFF0000;
 	private static final int BLUE = 0xFF0000FF;
 
-	private final InventoryScaleInOverlay overlay = new InventoryScaleInOverlay(mock(ItemManager.class));
+	private final Client client = mock(Client.class);
+	private final InventoryScaleInOverlay overlay = new InventoryScaleInOverlay(client, mock(ItemManager.class));
 	private final BufferedImage canvas = new BufferedImage(300, 40, BufferedImage.TYPE_INT_ARGB);
 	private final Graphics2D graphics = canvas.createGraphics();
 
@@ -63,8 +66,14 @@ public class InventoryScaleInOverlayTest
 	/** A slot widget at the given index, drawn left to right across the canvas. */
 	private static Widget slot(int index, int x)
 	{
+		return slot(index, x, InterfaceID.Inventory.ITEMS);
+	}
+
+	private static Widget slot(int index, int x, int parentId)
+	{
 		final Widget widget = mock(Widget.class);
 		when(widget.getIndex()).thenReturn(index);
+		when(widget.getParentId()).thenReturn(parentId);
 		when(widget.getBounds()).thenReturn(new Rectangle(x, 4, 36, 32));
 		return widget;
 	}
@@ -121,10 +130,83 @@ public class InventoryScaleInOverlayTest
 		overlay.show(slot(14, 110), solid(BLUE), 0.9f, 1f);
 
 		overlay.render(graphics);
+		overlay.show(slot(12, 10), solid(RED), 0.9f, 1f);
+		overlay.show(slot(14, 110), solid(BLUE), 0.9f, 1f);
 		overlay.render(graphics);
 		overlay.remove(12);
+		overlay.show(slot(14, 110), solid(BLUE), 0.9f, 1f);
 		overlay.render(graphics);
 
 		assertEquals(BLUE, canvas.getRGB(128, 20));
+	}
+
+	private int alphaAt(int x)
+	{
+		return canvas.getRGB(x, 20) >>> 24;
+	}
+
+	@Test
+	public void drawingTheSameFrameTwiceAddsNothing()
+	{
+		// Both inventory hooks can fire in one frame; a half transparent sprite must not be composited twice
+		overlay.show(slot(12, 10), solid(RED), 1f, 0.5f);
+		overlay.render(graphics);
+		final int once = alphaAt(28);
+
+		overlay.render(graphics);
+
+		assertEquals(128, once, 1);
+		assertEquals(once, alphaAt(28));
+	}
+
+	@Test
+	public void drawsAgainOnceShownForTheNextFrame()
+	{
+		overlay.show(slot(12, 10), solid(RED), 1f, 0.5f);
+		overlay.render(graphics);
+		overlay.show(slot(12, 10), solid(RED), 1f, 0.5f);
+
+		overlay.render(graphics);
+
+		// A second frame composites over the first, as every frame does over the one before in the client's buffer
+		assertEquals(192, alphaAt(28), 1);
+	}
+
+	@Test
+	public void doesNotDrawAnEntryThatWasNotShownThisFrame()
+	{
+		overlay.show(slot(12, 10), solid(RED), 0.9f, 1f);
+		overlay.render(graphics);
+		canvas.setRGB(28, 20, 0);
+
+		overlay.render(graphics);
+
+		assertEquals(0, alphaAt(28));
+	}
+
+	@Test
+	public void drawsOnlySlotsOfTheInventoryOnScreen()
+	{
+		final Widget bankside = mock(Widget.class);
+		when(client.getWidget(InterfaceID.Bankside.ITEMS)).thenReturn(bankside);
+		overlay.show(slot(12, 10, InterfaceID.Inventory.ITEMS), solid(RED), 0.9f, 1f);
+		overlay.show(slot(14, 110, InterfaceID.Bankside.ITEMS), solid(BLUE), 0.9f, 1f);
+
+		overlay.render(graphics);
+
+		assertEquals(0, alphaAt(28));
+		assertEquals(BLUE, canvas.getRGB(128, 20));
+	}
+
+	@Test
+	public void doesNotDrawAHiddenSlot()
+	{
+		final Widget hidden = slot(12, 10);
+		when(hidden.isHidden()).thenReturn(true);
+		overlay.show(hidden, solid(RED), 0.9f, 1f);
+
+		overlay.render(graphics);
+
+		assertTrue(alphaAt(28) == 0);
 	}
 }

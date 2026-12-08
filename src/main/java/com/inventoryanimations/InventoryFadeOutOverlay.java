@@ -45,6 +45,7 @@ import net.runelite.client.ui.overlay.OverlayPosition;
 /**
  * Draws a fading and shrinking copy of an item that has just left the inventory over its now empty slot.
  * The ghost never covers a slot that holds an item, and never reacts to input.
+ * The client may draw both inventory interfaces in a frame, but the ghosts are drawn only once per frame.
  * Must be used from the client thread.
  */
 class InventoryFadeOutOverlay extends Overlay
@@ -84,6 +85,7 @@ class InventoryFadeOutOverlay extends Overlay
 	private final ItemManager itemManager;
 	private final InventoryAnimationsConfig config;
 	private final Map<Integer, Ghost> ghosts = new HashMap<>();
+	private boolean drawnThisFrame;
 
 	@Inject
 	InventoryFadeOutOverlay(Client client, ItemManager itemManager, InventoryAnimationsConfig config)
@@ -124,10 +126,20 @@ class InventoryFadeOutOverlay extends Overlay
 		ghosts.clear();
 	}
 
+	/** Call at the start of each frame, so that the ghosts are drawn again. */
+	void beginFrame()
+	{
+		drawnThisFrame = false;
+	}
+
 	@Override
 	public Dimension render(Graphics2D graphics)
 	{
-		render(graphics, System.nanoTime());
+		if (!drawnThisFrame)
+		{
+			drawnThisFrame = true;
+			render(graphics, System.nanoTime());
+		}
 		return null;
 	}
 
