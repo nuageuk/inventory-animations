@@ -90,7 +90,12 @@ final class InventorySlots
 		}
 
 		final int[] layers = EQUIPMENT_LAYERS[key - EQUIPMENT_KEY];
-		for (int id : layers == null ? new int[0] : layers)
+		if (layers == null)
+		{
+			return null;
+		}
+
+		for (int id : layers)
 		{
 			final Widget layer = client.getWidget(id);
 			if (layer != null && !layer.isHidden())
