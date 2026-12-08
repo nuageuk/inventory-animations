@@ -574,4 +574,18 @@ public class InventoryFadeOutOverlayTest
 		// The ghost has expired, so it draws nothing more
 		assertEquals(0, canvasAt(T0 + duration + MS).getRGB(40 + 18, 60 + 16));
 	}
+
+	@Test
+	public void ghostIsNotDrawnWhileTheInventoryTabIsHidden()
+	{
+		when(itemManager.getImage(anyInt(), anyInt(), anyBoolean())).thenReturn(solid(RED));
+		overlay.add(SLOT, SHARK, T0);
+		when(items.isHidden()).thenReturn(true);
+
+		assertEquals(0, canvasAt(T0).getRGB(58, 76));
+
+		// Showing the tab again later must not replay it
+		when(items.isHidden()).thenReturn(false);
+		assertEquals(0, canvasAt(T0 + MS).getRGB(58, 76));
+	}
 }

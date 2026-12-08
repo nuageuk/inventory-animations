@@ -162,12 +162,15 @@ class InventoryFadeOutOverlay extends Overlay
 			return;
 		}
 
+		// Slots of a hidden inventory read as empty, but nothing is shown to leave them
+		final Widget items = InventorySlots.active(client);
+		final boolean inventoryShown = items != null && !items.isHidden();
 		for (Iterator<Map.Entry<Integer, Ghost>> it = ghosts.entrySet().iterator(); it.hasNext(); )
 		{
 			final Map.Entry<Integer, Ghost> entry = it.next();
 			final Ghost ghost = entry.getValue();
 			final Widget slot = InventorySlots.widget(client, entry.getKey());
-			if (slot == null || !isLive(ghost, slot, now))
+			if (slot == null || !isLive(ghost, slot, now) || entry.getKey() < InventorySlots.EQUIPMENT_KEY && !inventoryShown)
 			{
 				it.remove();
 				continue;
