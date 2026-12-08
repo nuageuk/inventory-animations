@@ -355,4 +355,39 @@ public class AnimationLifecycleTest
 
 		assertEquals(0, weapon.opacity.get());
 	}
+
+	@Test
+	public void rapidRandomChangesAlwaysEndWithEverythingNativeAndNothingDrawn() throws Exception
+	{
+		final java.util.Random random = new java.util.Random(7);
+		final int[] ids = {EMPTY_ID, SWORD, OTHER_SWORD, PIE};
+		for (int step = 0; step < 3_000; step++)
+		{
+			switch (random.nextInt(4))
+			{
+				case 0:
+					inventoryChanges(ids[random.nextInt(ids.length)], ids[random.nextInt(ids.length)]);
+					break;
+				case 1:
+					wornChanges(ids[random.nextInt(ids.length)]);
+					break;
+				case 2:
+					click(random.nextBoolean() ? "Eat" : "Drink", random.nextBoolean() ? SWORD_SLOT : PIE_SLOT, ids[1 + random.nextInt(3)]);
+					break;
+				default:
+					frame(random.nextInt(120));
+			}
+		}
+
+		// Whatever was under way, a long enough wait leaves the native items showing and nothing drawn over them
+		frame(5_000);
+		final BufferedImage canvas = frame(5_100);
+		assertEquals(0, weapon.opacity.get());
+		assertEquals(0, sword.opacity.get());
+		assertEquals(0, pie.opacity.get());
+		for (Rectangle bounds : new Rectangle[]{SWORD_SLOT_BOUNDS, PIE_SLOT_BOUNDS, WEAPON_BOUNDS})
+		{
+			assertEquals(0, pixel(canvas, bounds));
+		}
+	}
 }
