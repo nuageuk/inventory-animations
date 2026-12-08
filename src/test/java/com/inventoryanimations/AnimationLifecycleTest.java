@@ -232,7 +232,11 @@ public class AnimationLifecycleTest
 	/** Draws both overlays the given number of milliseconds ahead of the present, as the client does each frame. */
 	private BufferedImage frame(long aheadMs) throws Exception
 	{
-		final long now = System.nanoTime() + aheadMs * MS;
+		return frameAt(System.nanoTime() + aheadMs * MS);
+	}
+
+	private BufferedImage frameAt(long now) throws Exception
+	{
 		fadeIn().update(now);
 		final BufferedImage canvas = new BufferedImage(300, 120, BufferedImage.TYPE_INT_ARGB);
 		fadeOut.render(canvas.createGraphics(), now);
@@ -293,6 +297,23 @@ public class AnimationLifecycleTest
 	}
 
 	@Test
+	public void switchingThePluginOffAndStraightOnStillRestoresTheIconsTheOldAnimationsHid() throws Exception
+	{
+		wornChanges(SWORD);
+		frame(20);
+		assertEquals(255, weapon.opacity.get());
+
+		// The client thread runs what it is given a little later, by which time the plugin has started again
+		final java.util.List<Runnable> queued = new java.util.ArrayList<>();
+		doAnswer(invocation -> queued.add(invocation.getArgument(0))).when(clientThread).invoke(any(Runnable.class));
+		plugin.shutDown();
+		plugin.startUp();
+		queued.forEach(Runnable::run);
+
+		assertEquals(0, weapon.opacity.get());
+	}
+
+	@Test
 	public void openingTheBankMidAnimationRestoresNativeIconsAndForgetsGhosts() throws Exception
 	{
 		inventoryChanges(EMPTY_ID, PIE);
@@ -311,7 +332,7 @@ public class AnimationLifecycleTest
 	}
 
 	@Test
-	public void eatingWhileTheFoodIsStillScalingInRestoresItAndBitesTheGhost() throws Exception
+	public void eatingWhileTheFoodIsStillScalingInRestoresItAndFadesItOut() throws Exception
 	{
 		inventoryChanges(SWORD, EMPTY_ID);
 		inventoryChanges(SWORD, PIE);
@@ -323,23 +344,41 @@ public class AnimationLifecycleTest
 
 		final BufferedImage canvas = frame(40);
 		assertEquals("the scale-in is cancelled and the slot is native again", 0, pie.opacity.get());
-		assertNotEquals("the eaten pie leaves a ghost", 0, canvas.getRGB(PIE_SLOT_BOUNDS.x + 18, PIE_SLOT_BOUNDS.y + 16)
-			| canvas.getRGB(PIE_SLOT_BOUNDS.x + 5, PIE_SLOT_BOUNDS.y + 5));
+		assertNotEquals("the eaten pie leaves a ghost", 0, canvas.getRGB(PIE_SLOT_BOUNDS.x + 18, PIE_SLOT_BOUNDS.y + 16));
 		assertEquals(0, pixel(frame(1000), PIE_SLOT_BOUNDS));
 	}
 
 	@Test
-	public void aPotionDoseFadesIntoTheNextWhileTheNativeItemIsRestoredAtTheEnd() throws Exception
+	public void aPotionDoseBlendsIntoTheNextWhileTheNativeItemIsRestoredAtTheEnd() throws Exception
 	{
 		click("Eat", PIE_SLOT, PIE);
 		inventoryChanges(SWORD, OTHER_SWORD);
 		frame(20);
-		assertEquals("the new item scales in over the fading old one", 255, pie.opacity.get());
-		assertNotEquals(0, pixel(frame(40), PIE_SLOT_BOUNDS));
+		assertEquals("the native item is held while the blend is drawn", 255, pie.opacity.get());
+		// Neither a fade nor a scale is running over the replacement, so a sprite that does not change stays fully opaque
+		assertEquals(RED, frame(40).getRGB(PIE_SLOT_BOUNDS.x + 18, PIE_SLOT_BOUNDS.y + 16));
 
 		frame(600);
 		assertEquals(0, pixel(frame(700), PIE_SLOT_BOUNDS));
 		assertEquals(0, pie.opacity.get());
+	}
+
+	@Test
+	public void aReplacementIsCutShortByANewItemEvenWhenFadeInAndScaleInAreOff() throws Exception
+	{
+		doReturn(false).when(config).fadeIn();
+		doReturn(false).when(config).scaleIn();
+		click("Eat", PIE_SLOT, PIE);
+		inventoryChanges(SWORD, OTHER_SWORD);
+		frame(20);
+		assertEquals(255, pie.opacity.get());
+
+		// Something else lands in the slot, as when it is decanted or swapped by the server
+		inventoryChanges(SWORD, SWORD);
+		final BufferedImage canvas = frame(40);
+
+		assertEquals("the slot is native again", 0, pie.opacity.get());
+		assertEquals("the old blend is no longer drawn over the new item", 0, pixel(canvas, PIE_SLOT_BOUNDS));
 	}
 
 	@Test
@@ -351,8 +390,27 @@ public class AnimationLifecycleTest
 		fadeIn().update(drawn);
 		assertEquals(255, weapon.opacity.get());
 
+		fadeIn().update(drawn + MS);
+		fadeIn().update(drawn + 2 * MS);
+		assertEquals("a few frames are not yet taken as a stall", 255, weapon.opacity.get());
+
 		fadeIn().update(drawn + InventoryScaleInOverlay.STALL_NANOS + MS);
 
+		assertEquals(0, weapon.opacity.get());
+	}
+
+	@Test
+	public void aLowFrameRateDoesNotCutAnAnimationShortAsAStall() throws Exception
+	{
+		wornChanges(SWORD);
+
+		// 15 FPS: the overlay is drawn every frame, but the frames are further apart than the stall interval
+		frame(20);
+		assertNotEquals(0, pixel(frame(86), WEAPON_BOUNDS));
+		assertEquals("the native icon is still held while the overlay draws", 255, weapon.opacity.get());
+
+		frame(152);
+		assertEquals(0, pixel(frame(500), WEAPON_BOUNDS));
 		assertEquals(0, weapon.opacity.get());
 	}
 
@@ -389,5 +447,144 @@ public class AnimationLifecycleTest
 		{
 			assertEquals(0, pixel(canvas, bounds));
 		}
+	}
+
+	/**
+	 * Changes, clicks, drags, rebuilt and hidden widgets, the bank opening and settings flipping, at frame gaps from 16 ms to a stall,
+	 * on several seeds. However the run goes, nothing may be left invisible, and nothing may be left drawn.
+	 */
+	@Test
+	public void randomisedLifecyclesAlwaysSettleNativeWhateverHappensToTheWidgetsAndSettings() throws Exception
+	{
+		final int[] ids = {EMPTY_ID, SWORD, OTHER_SWORD, PIE};
+		final long[] gaps = {16, 20, 33, 66, 66, 150, 400};
+		final Widget layer = client.getWidget(InterfaceID.Wornitems.SLOT3);
+		for (long seed = 1; seed <= 25; seed++)
+		{
+			final java.util.Random random = new java.util.Random(seed);
+			long now = System.nanoTime() + 10_000 * MS * seed;
+			for (int step = 0; step < 600; step++)
+			{
+				switch (random.nextInt(12))
+				{
+					case 0:
+					case 1:
+						inventoryChanges(ids[random.nextInt(ids.length)], ids[random.nextInt(ids.length)]);
+						break;
+					case 2:
+						wornChanges(ids[random.nextInt(ids.length)]);
+						break;
+					case 3:
+						click(random.nextBoolean() ? "Eat" : "Drink", random.nextBoolean() ? SWORD_SLOT : PIE_SLOT, ids[1 + random.nextInt(3)]);
+						break;
+					case 4:
+						// The interface is closed, or its widgets are rebuilt, or it comes back
+						when(client.getWidget(InterfaceID.Wornitems.SLOT3)).thenReturn(random.nextBoolean() ? null : layer);
+						break;
+					case 5:
+						when(client.isDraggingWidget()).thenReturn(random.nextBoolean());
+						when(client.getDraggedWidget()).thenReturn(random.nextBoolean() ? sword.widget : weapon.widget);
+						break;
+					case 6:
+						final WidgetLoaded loaded = new WidgetLoaded();
+						loaded.setGroupId(InterfaceID.BANKSIDE);
+						plugin.onWidgetLoaded(loaded);
+						break;
+					case 7:
+						doReturn(random.nextBoolean()).when(config).fadeIn();
+						doReturn(random.nextBoolean()).when(config).scaleIn();
+						doReturn(random.nextBoolean()).when(config).fadeOut();
+						doReturn(random.nextBoolean()).when(config).animateEquipment();
+						doReturn(random.nextBoolean()).when(config).animatePotions();
+						doReturn(random.nextBoolean() ? DrinkingStyle.DRAIN : DrinkingStyle.CROSSFADE).when(config).drinkingStyle();
+						break;
+					default:
+						now += gaps[random.nextInt(gaps.length)] * MS;
+						frameAt(now);
+				}
+			}
+
+			// Put everything back, and let whatever is left run out
+			when(client.getWidget(InterfaceID.Wornitems.SLOT3)).thenReturn(layer);
+			when(client.isDraggingWidget()).thenReturn(false);
+			frameAt(now + 5_000 * MS);
+			final BufferedImage canvas = frameAt(now + 5_100 * MS);
+			assertEquals("seed " + seed, 0, weapon.opacity.get());
+			assertEquals("seed " + seed, 0, sword.opacity.get());
+			assertEquals("seed " + seed, 0, pie.opacity.get());
+			for (Rectangle bounds : new Rectangle[]{SWORD_SLOT_BOUNDS, PIE_SLOT_BOUNDS, WEAPON_BOUNDS})
+			{
+				assertEquals("seed " + seed, 0, pixel(canvas, bounds));
+			}
+		}
+	}
+
+	@Test
+	public void everyDoseOfAPotionBlendsIntoTheNext() throws Exception
+	{
+		final int[] doses = {3000, 3002, 3004, 3006, 229};
+		inventoryChanges(SWORD, doses[0]);
+		frame(1000);
+		for (int dose = 1; dose < doses.length; dose++)
+		{
+			click("Drink", PIE_SLOT, doses[dose - 1]);
+			inventoryChanges(SWORD, doses[dose]);
+			assertEquals("dose " + dose + " is blended", 255, pie.opacity.get());
+			assertEquals(RED, frame(20).getRGB(PIE_SLOT_BOUNDS.x + 18, PIE_SLOT_BOUNDS.y + 16));
+			frame(1000);
+			assertEquals("dose " + dose + " ends native", 0, pie.opacity.get());
+		}
+	}
+
+	@Test
+	public void dosesDrunkBeforeTheLastBlendHasFinishedStillEndNative() throws Exception
+	{
+		final int[] doses = {3000, 3002, 3004, 3006, 229};
+		inventoryChanges(SWORD, doses[0]);
+		frame(1000);
+		for (int dose = 1; dose < doses.length; dose++)
+		{
+			click("Drink", PIE_SLOT, doses[dose - 1]);
+			inventoryChanges(SWORD, doses[dose]);
+			assertEquals("dose " + dose + " is blended", 255, pie.opacity.get());
+			frame(20);
+		}
+		frame(1000);
+		assertEquals(0, pie.opacity.get());
+	}
+
+	@Test
+	public void replacingTheWornWeaponBlendsItIntoTheNewOneThenRestoresTheNativeIcon() throws Exception
+	{
+		wornChanges(SWORD);
+		frame(1000);
+		assertEquals(0, weapon.opacity.get());
+
+		wornChanges(OTHER_SWORD);
+		frame(20);
+		assertEquals("the native icon is held while the blend is drawn", 255, weapon.opacity.get());
+		assertEquals("no fade or scale runs over the replacement", RED, frame(40).getRGB(WEAPON_BOUNDS.x + 18, WEAPON_BOUNDS.y + 16));
+		assertEquals("nothing is drawn in the inventory for it", 0, pixel(frame(40), SWORD_SLOT_BOUNDS));
+
+		assertEquals(0, pixel(frame(1000), WEAPON_BOUNDS));
+		assertEquals(0, weapon.opacity.get());
+	}
+
+	@Test
+	public void aWornReplacementStalledOrInterruptedByAnotherChangeEndsNative() throws Exception
+	{
+		wornChanges(SWORD);
+		frame(1000);
+		wornChanges(OTHER_SWORD);
+		frame(20);
+		assertEquals(255, weapon.opacity.get());
+
+		// Replaced again before the first has finished, then taken off
+		wornChanges(SWORD);
+		frame(20);
+		wornChanges(EMPTY_ID);
+		frame(1000);
+		assertEquals(0, weapon.opacity.get());
+		assertEquals(0, pixel(frame(2000), WEAPON_BOUNDS));
 	}
 }

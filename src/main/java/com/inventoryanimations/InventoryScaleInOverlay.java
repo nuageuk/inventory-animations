@@ -55,6 +55,8 @@ class InventoryScaleInOverlay extends Overlay
 		private float alpha;
 		/** When this was first shown or last drawn, whichever is later. Updating the entry does not refresh it. */
 		private long lastDrawn;
+		/** How many times this has been shown since it was last drawn, which is once for each frame the overlay has missed. */
+		private int shownSinceDrawn;
 
 		private Scaled(long now)
 		{
@@ -64,9 +66,15 @@ class InventoryScaleInOverlay extends Overlay
 
 	/**
 	 * How long a sprite may go undrawn before the overlay is taken not to be drawn at all.
-	 * This is well beyond the interval between the client's own draws, which is 20 ms.
+	 * This is well beyond the interval between the client's own draws at its default frame rate, which is 20 ms.
 	 */
 	static final long STALL_NANOS = 50_000_000L;
+
+	/**
+	 * How many frames in a row may show a sprite without it being drawn. Slower frames than the time above, such as at 15 FPS,
+	 * are not a stall while each of them is drawn; the first frame of an animation is shown twice, when its slot is redrawn and again by its update.
+	 */
+	static final int STALL_FRAMES = 3;
 
 	private final Client client;
 	private final ItemManager itemManager;
@@ -84,8 +92,13 @@ class InventoryScaleInOverlay extends Overlay
 	/** Returns the sprite for the slot's current contents, or null if it has not been drawn yet. */
 	BufferedImage sprite(Widget slot)
 	{
-		final int quantity = slot.getItemQuantity();
-		final BufferedImage image = itemManager.getImage(slot.getItemId(), quantity, quantity > 1);
+		return sprite(slot.getItemId(), slot.getItemQuantity());
+	}
+
+	/** Returns the sprite for the item, or null if it has not been drawn yet. */
+	BufferedImage sprite(int itemId, int quantity)
+	{
+		final BufferedImage image = itemManager.getImage(itemId, quantity, quantity > 1);
 		for (int y = 0; y < image.getHeight(); y++)
 		{
 			for (int x = 0; x < image.getWidth(); x++)
@@ -107,6 +120,7 @@ class InventoryScaleInOverlay extends Overlay
 		entry.sprite = sprite;
 		entry.scale = scale;
 		entry.alpha = alpha;
+		entry.shownSinceDrawn++;
 	}
 
 	void remove(int slot)
@@ -115,13 +129,13 @@ class InventoryScaleInOverlay extends Overlay
 	}
 
 	/**
-	 * Whether the slot's sprite has not been drawn for some time, so that the native sprite should be shown instead.
+	 * Whether the slot's sprite has not been drawn for some time and several frames, so that the native sprite should be shown instead.
 	 * This overlay is drawn by RuneLite's layer above all widgets, which not every interface layout is known to draw.
 	 */
 	boolean isStalled(int slot, long now)
 	{
 		final Scaled entry = scaled.get(slot);
-		return entry != null && now - entry.lastDrawn >= STALL_NANOS;
+		return entry != null && entry.shownSinceDrawn >= STALL_FRAMES && now - entry.lastDrawn >= STALL_NANOS;
 	}
 
 	@Override
@@ -144,6 +158,7 @@ class InventoryScaleInOverlay extends Overlay
 
 			SlotSprite.draw(graphics, entry.sprite, entry.slot.getBounds(), entry.scale, entry.alpha);
 			entry.lastDrawn = now;
+			entry.shownSinceDrawn = 0;
 		}
 	}
 }

@@ -34,6 +34,7 @@ import net.runelite.api.Item;
 import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.widgets.Widget;
 import org.junit.Before;
+import org.mockito.ArgumentCaptor;
 import org.junit.Test;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
@@ -112,6 +113,7 @@ public class InventoryFadeInTest
 	public void setUp()
 	{
 		doReturn(Easing.LINEAR).when(config).easing();
+		doReturn(Easing.LINEAR).when(config).drinkingEasing();
 		when(client.getWidget(InterfaceID.Inventory.ITEMS)).thenReturn(items);
 		showSlot(newSlot(SLOT, ITEM, 0));
 	}
@@ -128,6 +130,17 @@ public class InventoryFadeInTest
 
 		fadeIn.update(DURATION_NANOS);
 		assertEquals(0, opacity.get());
+	}
+
+	@Test
+	public void changingTheEasingMidFadeLeavesTheRunningFadeAlone()
+	{
+		appearAndDraw(0);
+
+		doReturn(Easing.EASE_IN_CUBIC).when(config).easing();
+		fadeIn.update(DURATION_NANOS / 2);
+
+		assertEquals("still the linear curve it began with", START_OPACITY / 2, opacity.get(), 1);
 	}
 
 	@Test
@@ -1161,19 +1174,6 @@ public class InventoryFadeInTest
 	}
 
 	@Test
-	public void duplicateExpectationDoesNotRestartRunningFade()
-	{
-		appearAndDraw(0);
-		fadeIn.update(DURATION_NANOS / 2);
-		final int middle = opacity.get();
-
-		fadeIn.expect(SLOT, ITEM, DURATION_NANOS / 2);
-		fadeIn.onSlotDrawn(slot, DURATION_NANOS / 2);
-
-		assertEquals(middle, opacity.get());
-	}
-
-	@Test
 	public void differentItemSupersedesPendingFade()
 	{
 		fadeIn.expect(SLOT, OTHER_ITEM, 0);
@@ -1422,5 +1422,345 @@ public class InventoryFadeInTest
 		when(side.getItemId()).thenReturn(ITEM);
 		fadeIn.update(2 * MS);
 		assertEquals(START_OPACITY, opacities.get(side).get());
+	}
+
+	private BufferedImage solid(int argb)
+	{
+		final BufferedImage image = new BufferedImage(36, 32, BufferedImage.TYPE_INT_ARGB);
+		for (int y = 0; y < 32; y++)
+		{
+			for (int x = 0; x < 36; x++)
+			{
+				image.setRGB(x, y, argb);
+			}
+		}
+		return image;
+	}
+
+	private static final int RED = 0xFFFF0000;
+	private static final int BLUE = 0xFF0000FF;
+
+	/** Registers a transition from OTHER_ITEM, drawn blue, into ITEM, drawn red, and draws the slot as the client does. */
+	private void transitionAndDraw(long now)
+	{
+		when(scaleIn.sprite(slot)).thenReturn(solid(RED));
+		when(scaleIn.sprite(eq(OTHER_ITEM), anyInt())).thenReturn(solid(BLUE));
+		scalingFadeIn.transition(SLOT, new Item(OTHER_ITEM, 1), new Item(ITEM, 1), InventoryFadeIn.Kind.DRINKING, now);
+		scalingFadeIn.onSlotDrawn(slot, now);
+	}
+
+	/** The pixel in the middle of whatever the overlay was last told to draw for the slot, with the scale and opacity it was given. */
+	private int[] lastShown()
+	{
+		final ArgumentCaptor<BufferedImage> image = ArgumentCaptor.forClass(BufferedImage.class);
+		final ArgumentCaptor<Float> scale = ArgumentCaptor.forClass(Float.class);
+		final ArgumentCaptor<Float> alpha = ArgumentCaptor.forClass(Float.class);
+		verify(scaleIn, org.mockito.Mockito.atLeastOnce()).show(eq(SLOT), eq(slot), image.capture(), scale.capture(), alpha.capture(), anyLong());
+		return new int[]{image.getValue().getRGB(18, 16), Math.round(scale.getValue() * 100), Math.round(alpha.getValue() * 100)};
+	}
+
+	@Test
+	public void aTransitionBlendsTheTwoSpritesAtNormalSizeAndOpacity()
+	{
+		transitionAndDraw(0);
+		assertEquals("the native replacement is held invisible", 255, opacity.get());
+		assertEquals(BLUE, lastShown()[0]);
+		assertEquals(100, lastShown()[1]);
+		assertEquals(100, lastShown()[2]);
+
+		scalingFadeIn.update(DURATION_NANOS / 2);
+		assertEquals(0xFF800080, lastShown()[0]);
+		assertEquals("normal size", 100, lastShown()[1]);
+		assertEquals("fully opaque", 100, lastShown()[2]);
+		assertEquals(255, opacity.get());
+
+		scalingFadeIn.update(DURATION_NANOS);
+		assertEquals("the native item is back", 0, opacity.get());
+		verify(scaleIn).remove(SLOT);
+	}
+
+	@Test
+	public void aTransitionNeedsNeitherTheFadeNorTheScaleToBeOn()
+	{
+		doReturn(false).when(config).fadeIn();
+		doReturn(false).when(config).scaleIn();
+		doReturn(false).when(config).fadeOut();
+		doReturn(false).when(config).scaleOut();
+		transitionAndDraw(0);
+
+		assertEquals(255, opacity.get());
+		assertEquals(BLUE, lastShown()[0]);
+	}
+
+	@Test
+	public void drinkingTransitionsUseTheDrinkingEasingNotTheGlobalOne()
+	{
+		doReturn(Easing.EASE_IN_CUBIC).when(config).easing();
+		doReturn(Easing.EASE_IN_CUBIC).when(config).drinkingEasing();
+		transitionAndDraw(0);
+
+		scalingFadeIn.update(DURATION_NANOS / 2);
+
+		// An eighth of the way, where linear would be half way
+		assertEquals("an eighth of the way to red", 32, lastShown()[0] >> 16 & 0xFF);
+
+		doReturn(Easing.LINEAR).when(config).easing();
+		scalingFadeIn.update(DURATION_NANOS * 3 / 4);
+		assertEquals("a global change does not reach it", 108, lastShown()[0] >> 16 & 0xFF);
+	}
+
+	@Test
+	public void theGlobalEasingDoesNotChangeATransition()
+	{
+		doReturn(Easing.EASE_IN_CUBIC).when(config).easing();
+		doReturn(Easing.LINEAR).when(config).drinkingEasing();
+		transitionAndDraw(0);
+
+		scalingFadeIn.update(DURATION_NANOS / 2);
+
+		assertEquals(0xFF800080, lastShown()[0]);
+	}
+
+	@Test
+	public void eatingAndDrinkingEachUseTheirOwnEasingAndDuration()
+	{
+		doReturn(Easing.LINEAR).when(config).drinkingEasing();
+		doReturn(Easing.EASE_IN_CUBIC).when(config).eatingEasing();
+		doReturn(100).when(config).eatingDuration();
+		doReturn(400).when(config).drinkingDuration();
+		when(scaleIn.sprite(slot)).thenReturn(solid(RED));
+		when(scaleIn.sprite(eq(OTHER_ITEM), anyInt())).thenReturn(solid(BLUE));
+
+		scalingFadeIn.transition(SLOT, new Item(OTHER_ITEM, 1), new Item(ITEM, 1), InventoryFadeIn.Kind.EATING, 0);
+		scalingFadeIn.onSlotDrawn(slot, 0);
+		scalingFadeIn.update(50 * MS);
+		assertEquals("half of the eating duration, eased in", 32, lastShown()[0] >> 16 & 0xFF);
+		scalingFadeIn.update(100 * MS);
+		assertEquals("eating is over after its own duration", 0, opacity.get());
+
+		scalingFadeIn.transition(SLOT, new Item(OTHER_ITEM, 1), new Item(ITEM, 1), InventoryFadeIn.Kind.DRINKING, 200 * MS);
+		scalingFadeIn.onSlotDrawn(slot, 200 * MS);
+		scalingFadeIn.update(300 * MS);
+		assertEquals("a quarter of the drinking duration, linear", 64, lastShown()[0] >> 16 & 0xFF, 1);
+		assertEquals(255, opacity.get());
+		scalingFadeIn.update(600 * MS);
+		assertEquals(0, opacity.get());
+	}
+
+	@Test
+	public void changingTheSettingsDuringATransitionDoesNotDisturbIt()
+	{
+		doReturn(Easing.LINEAR).when(config).drinkingEasing();
+		doReturn(400).when(config).drinkingDuration();
+		transitionAndDraw(0);
+
+		doReturn(Easing.EASE_IN_CUBIC).when(config).drinkingEasing();
+		doReturn(50).when(config).drinkingDuration();
+		doReturn(false).when(config).animatePotions();
+		scalingFadeIn.update(200 * MS);
+
+		assertEquals(255, opacity.get());
+		assertEquals("still linear, half way", 0xFF800080, lastShown()[0]);
+		scalingFadeIn.update(400 * MS);
+		assertEquals(0, opacity.get());
+	}
+
+	@Test
+	public void aTransitionLastsAsLongAsTheDrinkingDuration()
+	{
+		doReturn(300).when(config).drinkingDuration();
+		doReturn(50).when(config).fadeOutDuration();
+		transitionAndDraw(0);
+
+		scalingFadeIn.update(200 * MS);
+
+		assertEquals(255, opacity.get());
+		scalingFadeIn.update(300 * MS);
+		assertEquals(0, opacity.get());
+	}
+
+	@Test
+	public void aTransitionWithoutBothSpritesLeavesTheNativeItemAlone()
+	{
+		when(scaleIn.sprite(slot)).thenReturn(solid(RED));
+		when(scaleIn.sprite(eq(OTHER_ITEM), anyInt())).thenReturn(null);
+		scalingFadeIn.transition(SLOT, new Item(OTHER_ITEM, 1), new Item(ITEM, 1), InventoryFadeIn.Kind.DRINKING, 0);
+		scalingFadeIn.onSlotDrawn(slot, 0);
+		scalingFadeIn.update(MS);
+
+		assertEquals(0, opacity.get());
+		verify(scaleIn, never()).show(anyInt(), any(), any(), anyFloat(), anyFloat(), anyLong());
+
+		when(scaleIn.sprite(slot)).thenReturn(null);
+		when(scaleIn.sprite(eq(OTHER_ITEM), anyInt())).thenReturn(solid(BLUE));
+		scalingFadeIn.transition(SLOT, new Item(OTHER_ITEM, 1), new Item(ITEM, 1), InventoryFadeIn.Kind.DRINKING, 2 * MS);
+		scalingFadeIn.onSlotDrawn(slot, 2 * MS);
+		scalingFadeIn.update(3 * MS);
+
+		assertEquals(0, opacity.get());
+		verify(scaleIn, never()).show(anyInt(), any(), any(), anyFloat(), anyFloat(), anyLong());
+	}
+
+	@Test
+	public void aTransitionDoesNothingWithoutAnOverlay()
+	{
+		fadeIn.transition(SLOT, new Item(OTHER_ITEM, 1), new Item(ITEM, 1), InventoryFadeIn.Kind.DRINKING, 0);
+		fadeIn.onSlotDrawn(slot, 0);
+		fadeIn.update(MS);
+
+		assertEquals(0, opacity.get());
+	}
+
+	@Test
+	public void aStalledOverlayRestoresTheNativeItemDuringATransition()
+	{
+		transitionAndDraw(0);
+		when(scaleIn.isStalled(eq(SLOT), anyLong())).thenReturn(true);
+
+		scalingFadeIn.update(DURATION_NANOS / 4);
+
+		assertEquals(0, opacity.get());
+		verify(scaleIn).remove(SLOT);
+	}
+
+	@Test
+	public void draggingTheItemRestoresTheNativeItemDuringATransition()
+	{
+		transitionAndDraw(0);
+		when(client.isDraggingWidget()).thenReturn(true);
+		when(client.getDraggedWidget()).thenReturn(slot);
+
+		scalingFadeIn.update(DURATION_NANOS / 4);
+
+		assertEquals(0, opacity.get());
+	}
+
+	@Test
+	public void aHiddenInventoryRestoresTheNativeItemDuringATransition()
+	{
+		transitionAndDraw(0);
+		when(items.isHidden()).thenReturn(true);
+
+		scalingFadeIn.update(DURATION_NANOS / 4);
+
+		assertEquals(0, opacity.get());
+		verify(scaleIn).remove(SLOT);
+	}
+
+	@Test
+	public void aSecondTransitionReplacesTheFirstAndEndsNative()
+	{
+		transitionAndDraw(0);
+		scalingFadeIn.update(DURATION_NANOS / 2);
+
+		// The slot is drunk from again before the first has finished
+		scalingFadeIn.transition(SLOT, new Item(ITEM, 1), new Item(OTHER_ITEM, 1), InventoryFadeIn.Kind.DRINKING, DURATION_NANOS / 2);
+		assertEquals("the first is undone straight away", 0, opacity.get());
+		verify(scaleIn).remove(SLOT);
+		when(slot.getItemId()).thenReturn(OTHER_ITEM);
+		when(scaleIn.sprite(slot)).thenReturn(solid(BLUE));
+		when(scaleIn.sprite(eq(ITEM), anyInt())).thenReturn(solid(RED));
+		scalingFadeIn.onSlotDrawn(slot, DURATION_NANOS / 2);
+		assertEquals(255, opacity.get());
+		assertEquals(RED, lastShown()[0]);
+
+		scalingFadeIn.update(DURATION_NANOS * 2);
+		assertEquals(0, opacity.get());
+	}
+
+	@Test
+	public void aTransitionIsNotStartedFromStaleContents()
+	{
+		when(scaleIn.sprite(slot)).thenReturn(solid(RED));
+		when(scaleIn.sprite(eq(OTHER_ITEM), anyInt())).thenReturn(solid(BLUE));
+		scalingFadeIn.transition(SLOT, new Item(ITEM, 1), new Item(OTHER_ITEM, 1), InventoryFadeIn.Kind.DRINKING, 0);
+
+		// The slot is redrawn, but still with the item from before
+		scalingFadeIn.onSlotDrawn(slot, 0);
+
+		assertEquals(0, opacity.get());
+		verify(scaleIn, never()).show(anyInt(), any(), any(), anyFloat(), anyFloat(), anyLong());
+	}
+
+	/** A sprite whose liquid fills the rows from the given one down. */
+	private BufferedImage bottle(int liquidTop)
+	{
+		final BufferedImage image = new BufferedImage(36, 32, BufferedImage.TYPE_INT_ARGB);
+		for (int y = 0; y < 32; y++)
+		{
+			for (int x = 0; x < 36; x++)
+			{
+				image.setRGB(x, y, y >= liquidTop ? BLUE : 0xFFCCCCCC);
+			}
+		}
+		return image;
+	}
+
+	private BufferedImage transitionBetweenBottles(InventoryFadeIn.Kind kind)
+	{
+		when(scaleIn.sprite(slot)).thenReturn(bottle(24));
+		when(scaleIn.sprite(eq(OTHER_ITEM), anyInt())).thenReturn(bottle(8));
+		scalingFadeIn.transition(SLOT, new Item(OTHER_ITEM, 1), new Item(ITEM, 1), kind, 0);
+		scalingFadeIn.onSlotDrawn(slot, 0);
+		scalingFadeIn.update(DURATION_NANOS / 2);
+		final ArgumentCaptor<BufferedImage> image = ArgumentCaptor.forClass(BufferedImage.class);
+		verify(scaleIn, org.mockito.Mockito.atLeastOnce()).show(eq(SLOT), eq(slot), image.capture(), anyFloat(), anyFloat(), anyLong());
+		return image.getValue();
+	}
+
+	@Test
+	public void aDrunkPotionDrainsWhileFoodIsCrossfaded()
+	{
+		final BufferedImage drained = transitionBetweenBottles(InventoryFadeIn.Kind.DRINKING);
+		assertTrue("the top of the changing liquid has gone further than the bottom", (drained.getRGB(5, 9) & 0xFF) != (drained.getRGB(5, 22) & 0xFF));
+
+		final BufferedImage crossfaded = transitionBetweenBottles(InventoryFadeIn.Kind.EATING);
+		assertEquals("all of it is at the same stage", crossfaded.getRGB(5, 9), crossfaded.getRGB(5, 22));
+	}
+
+	@Test
+	public void theCrossfadeStyleCrossfadesAPotionToo()
+	{
+		doReturn(DrinkingStyle.CROSSFADE).when(config).drinkingStyle();
+
+		final BufferedImage frame = transitionBetweenBottles(InventoryFadeIn.Kind.DRINKING);
+
+		assertEquals(frame.getRGB(5, 9), frame.getRGB(5, 22));
+	}
+
+	@Test
+	public void changingTheStyleDuringATransitionDoesNotDisturbIt()
+	{
+		when(scaleIn.sprite(slot)).thenReturn(bottle(24));
+		when(scaleIn.sprite(eq(OTHER_ITEM), anyInt())).thenReturn(bottle(8));
+		scalingFadeIn.transition(SLOT, new Item(OTHER_ITEM, 1), new Item(ITEM, 1), InventoryFadeIn.Kind.DRINKING, 0);
+		scalingFadeIn.onSlotDrawn(slot, 0);
+
+		doReturn(DrinkingStyle.CROSSFADE).when(config).drinkingStyle();
+		scalingFadeIn.update(DURATION_NANOS / 2);
+
+		final ArgumentCaptor<BufferedImage> image = ArgumentCaptor.forClass(BufferedImage.class);
+		verify(scaleIn, org.mockito.Mockito.atLeastOnce()).show(eq(SLOT), eq(slot), image.capture(), anyFloat(), anyFloat(), anyLong());
+		assertTrue("still draining", (image.getValue().getRGB(5, 9) & 0xFF) != (image.getValue().getRGB(5, 22) & 0xFF));
+	}
+
+	@Test
+	public void aWornReplacementUsesTheEquipmentSettingsAndAlwaysCrossfades()
+	{
+		doReturn(200).when(config).equipmentDuration();
+		doReturn(Easing.EASE_IN_CUBIC).when(config).equipmentEasing();
+		doReturn(Easing.LINEAR).when(config).drinkingEasing();
+		doReturn(50).when(config).drinkingDuration();
+
+		final BufferedImage frame = transitionBetweenBottles(InventoryFadeIn.Kind.EQUIPMENT);
+
+		assertEquals("a whole sprite at once, not drained", frame.getRGB(5, 9), frame.getRGB(5, 22));
+		// Half way through the equipment duration, where the shorter drinking duration would have finished
+		assertEquals(255, opacity.get());
+		assertEquals(0xFF, frame.getRGB(5, 9) >>> 24);
+		scalingFadeIn.update(199 * MS);
+		assertEquals(255, opacity.get());
+		scalingFadeIn.update(200 * MS);
+		assertEquals(0, opacity.get());
 	}
 }

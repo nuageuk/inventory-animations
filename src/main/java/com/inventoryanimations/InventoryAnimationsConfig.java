@@ -38,43 +38,10 @@ public interface InventoryAnimationsConfig extends Config
 	String GROUP = "inventoryanimations";
 
 	@ConfigItem(
-		keyName = "animateEquipment",
-		name = "Animate equipment",
-		description = "Animate items being worn and removed, in the worn equipment, equipment stats and bank equipment views",
-		position = 1
-	)
-	default boolean animateEquipment()
-	{
-		return true;
-	}
-
-	@ConfigItem(
-		keyName = "animateFood",
-		name = "Animate eating",
-		description = "Show eaten food with bites taken out of it, and partly eaten food changing into what remains. Uses the fade out duration and visibility",
-		position = 2
-	)
-	default boolean animateFood()
-	{
-		return true;
-	}
-
-	@ConfigItem(
-		keyName = "animatePotions",
-		name = "Animate drinking",
-		description = "Show a drunk potion fading into its next dose or empty container. Uses the fade out duration and visibility",
-		position = 3
-	)
-	default boolean animatePotions()
-	{
-		return true;
-	}
-
-	@ConfigItem(
 		keyName = "animateWhileBanking",
 		name = "Animate while banking",
 		description = "Also animate the inventory and equipment while the bank is open. The bank's own items are never animated",
-		position = 4
+		position = 1
 	)
 	default boolean animateWhileBanking()
 	{
@@ -84,50 +51,71 @@ public interface InventoryAnimationsConfig extends Config
 	@ConfigSection(
 		name = "Fade in",
 		description = "Items appearing in the inventory or equipment",
-		position = 6
+		position = 3
 	)
 	String FADE_IN_SECTION = "fadeInSection";
 
 	@ConfigSection(
 		name = "Fade out",
 		description = "Items leaving the inventory or equipment",
-		position = 7
+		position = 4
 	)
 	String FADE_OUT_SECTION = "fadeOutSection";
 
 	@ConfigSection(
 		name = "Scale in",
 		description = "Items appearing in the inventory or equipment",
-		position = 8
+		position = 5
 	)
 	String SCALE_IN_SECTION = "scaleInSection";
 
 	@ConfigSection(
 		name = "Scale out",
 		description = "Items leaving the inventory or equipment",
-		position = 9
+		position = 6
 	)
 	String SCALE_OUT_SECTION = "scaleOutSection";
 
 	@ConfigSection(
 		name = "Stack increase pulse",
 		description = "Stacks that gain items",
-		position = 10
+		position = 7
 	)
 	String PULSE_UP_SECTION = "pulseUpSection";
 
 	@ConfigSection(
 		name = "Stack decrease pulse",
 		description = "Stacks that lose items",
-		position = 11
+		position = 8
 	)
 	String PULSE_DOWN_SECTION = "pulseDownSection";
+
+	@ConfigSection(
+		name = "Equipment",
+		description = "Worn items appearing, leaving and being replaced",
+		position = 9
+	)
+	String EQUIPMENT_SECTION = "equipmentSection";
+
+	@ConfigSection(
+		name = "Eating",
+		description = "Partly eaten food turning into what remains",
+		position = 10
+	)
+	String EATING_SECTION = "eatingSection";
+
+	@ConfigSection(
+		name = "Drinking",
+		description = "Potion doses turning into the next dose or an empty container",
+		position = 11
+	)
+	String DRINKING_SECTION = "drinkingSection";
 
 	@ConfigItem(
 		keyName = "easing",
 		name = "Easing",
-		description = "How the fade and scale animations accelerate over their duration",
-		position = 5
+		description = "How fades, scales and pulses accelerate over their duration. Equipment replacements, eating and drinking have their own easing",
+		position = 2
 	)
 	default Easing easing()
 	{
@@ -373,5 +361,131 @@ public interface InventoryAnimationsConfig extends Config
 	default int pulseDownScale()
 	{
 		return 85;
+	}
+
+	@ConfigItem(
+		keyName = "animateFood",
+		name = "Enabled",
+		description = "Blend partly eaten food into what remains. Food that is eaten whole fades out as usual",
+		section = EATING_SECTION,
+		position = 0
+	)
+	default boolean animateFood()
+	{
+		return true;
+	}
+
+	@Range(min = 50, max = 600)
+	@Units(Units.MILLISECONDS)
+	@ConfigItem(
+		keyName = "eatingDuration",
+		name = "Duration",
+		description = "How long the transition lasts",
+		section = EATING_SECTION,
+		position = 1
+	)
+	default int eatingDuration()
+	{
+		return 150;
+	}
+
+	@ConfigItem(
+		keyName = "eatingEasing",
+		name = "Easing",
+		description = "How the transition accelerates over its duration",
+		section = EATING_SECTION,
+		position = 2
+	)
+	default Easing eatingEasing()
+	{
+		return Easing.EASE_IN_OUT_CUBIC;
+	}
+
+	@ConfigItem(
+		keyName = "animatePotions",
+		name = "Enabled",
+		description = "Blend a drunk potion into its next dose or empty container",
+		section = DRINKING_SECTION,
+		position = 0
+	)
+	default boolean animatePotions()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "drinkingStyle",
+		name = "Style",
+		description = "Drain lowers the liquid from the top down where only part of the potion changes, and crossfades otherwise. Crossfade always blends the whole sprite",
+		section = DRINKING_SECTION,
+		position = 1
+	)
+	default DrinkingStyle drinkingStyle()
+	{
+		return DrinkingStyle.DRAIN;
+	}
+
+	@Range(min = 50, max = 600)
+	@Units(Units.MILLISECONDS)
+	@ConfigItem(
+		keyName = "drinkingDuration",
+		name = "Duration",
+		description = "How long the transition lasts",
+		section = DRINKING_SECTION,
+		position = 2
+	)
+	default int drinkingDuration()
+	{
+		return 150;
+	}
+
+	@ConfigItem(
+		keyName = "drinkingEasing",
+		name = "Easing",
+		description = "How the transition accelerates over its duration",
+		section = DRINKING_SECTION,
+		position = 3
+	)
+	default Easing drinkingEasing()
+	{
+		return Easing.EASE_IN_OUT_CUBIC;
+	}
+
+	@ConfigItem(
+		keyName = "animateEquipment",
+		name = "Enabled",
+		description = "Animate worn items appearing, leaving, changing and stacking, in the worn equipment, equipment stats and bank equipment views",
+		section = EQUIPMENT_SECTION,
+		position = 0
+	)
+	default boolean animateEquipment()
+	{
+		return true;
+	}
+
+	@Range(min = 50, max = 600)
+	@Units(Units.MILLISECONDS)
+	@ConfigItem(
+		keyName = "equipmentDuration",
+		name = "Replacement duration",
+		description = "How long a worn item takes to change into the one that replaces it, including a change of charge",
+		section = EQUIPMENT_SECTION,
+		position = 1
+	)
+	default int equipmentDuration()
+	{
+		return 150;
+	}
+
+	@ConfigItem(
+		keyName = "equipmentEasing",
+		name = "Replacement easing",
+		description = "How a replacement accelerates over its duration",
+		section = EQUIPMENT_SECTION,
+		position = 2
+	)
+	default Easing equipmentEasing()
+	{
+		return Easing.EASE_IN_OUT_CUBIC;
 	}
 }

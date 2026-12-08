@@ -175,11 +175,20 @@ public class InventoryScaleInOverlayTest
 
 	private static final long MS = 1_000_000L;
 
+	/** Shows the sprite on each of several frames at the given time, none of which the overlay draws. */
+	private void showUndrawn(Widget slot, long now)
+	{
+		for (int frame = 0; frame < InventoryScaleInOverlay.STALL_FRAMES; frame++)
+		{
+			show(slot, solid(RED), 1f, 1f, now);
+		}
+	}
+
 	@Test
 	public void spriteNotDrawnForSeveralFramesIsStalled()
 	{
 		openBank();
-		show(slot(14, 110, BANKSIDE), solid(RED), 1f, 1f, 10 * MS);
+		showUndrawn(slot(14, 110, BANKSIDE), 10 * MS);
 
 		assertFalse(overlay.isStalled(14, 10 * MS));
 		assertFalse(overlay.isStalled(14, 10 * MS + STALL_NANOS - MS));
@@ -189,20 +198,44 @@ public class InventoryScaleInOverlayTest
 	@Test
 	public void inventorySpriteNotDrawnForSeveralFramesIsStalled()
 	{
-		show(slot(12, 10, INVENTORY), solid(RED), 1f, 1f, 10 * MS);
+		showUndrawn(slot(12, 10, INVENTORY), 10 * MS);
 
 		assertTrue(overlay.isStalled(12, 10 * MS + STALL_NANOS));
+	}
+
+	@Test
+	public void aSlowFrameRateIsNotAStallWhileEachFrameIsDrawn()
+	{
+		final Widget widget = slot(12, 10, INVENTORY);
+		final long frame = 66 * MS;
+		for (int i = 0; i < 20; i++)
+		{
+			final long now = 10 * MS + i * frame;
+			assertFalse(overlay.isStalled(12, now));
+			show(widget, solid(RED), 1f, 1f, now);
+			overlay.render(graphics, now + 2 * MS);
+		}
+	}
+
+	@Test
+	public void aSingleLongPauseIsNotAStallUntilSeveralFramesHaveMissedTheOverlay()
+	{
+		show(slot(12, 10, INVENTORY), solid(RED), 1f, 1f, 10 * MS);
+
+		assertFalse(overlay.isStalled(12, 10 * MS + 10 * STALL_NANOS));
 	}
 
 	@Test
 	public void drawingTheSpriteClearsTheStall()
 	{
 		openBank();
-		show(slot(14, 110, BANKSIDE), solid(RED), 1f, 1f, 10 * MS);
+		final Widget widget = slot(14, 110, BANKSIDE);
+		showUndrawn(widget, 10 * MS);
 
 		overlay.render(graphics, 10 * MS + STALL_NANOS - MS);
 
 		assertFalse(overlay.isStalled(14, 10 * MS + STALL_NANOS));
+		showUndrawn(widget, 10 * MS + STALL_NANOS);
 		assertFalse(overlay.isStalled(14, 10 * MS + 2 * STALL_NANOS - 2 * MS));
 		assertTrue(overlay.isStalled(14, 10 * MS + 2 * STALL_NANOS - MS));
 	}
@@ -212,7 +245,7 @@ public class InventoryScaleInOverlayTest
 	{
 		final Widget widget = slot(14, 110, BANKSIDE);
 		openBank();
-		show(widget, solid(RED), 1f, 1f, 10 * MS);
+		showUndrawn(widget, 10 * MS);
 
 		// The animation keeps updating the entry every frame, which is not the same as the overlay having drawn it
 		show(widget, solid(RED), 1f, 1f, 10 * MS + STALL_NANOS - MS);
@@ -226,7 +259,7 @@ public class InventoryScaleInOverlayTest
 		final Widget hidden = slot(14, 110, BANKSIDE);
 		when(hidden.isHidden()).thenReturn(true);
 		openBank();
-		show(hidden, solid(RED), 1f, 1f, 10 * MS);
+		showUndrawn(hidden, 10 * MS);
 
 		overlay.render(graphics, 10 * MS + STALL_NANOS - MS);
 
@@ -237,7 +270,7 @@ public class InventoryScaleInOverlayTest
 	public void removedSpriteIsNotStalled()
 	{
 		openBank();
-		show(slot(14, 110, BANKSIDE), solid(RED), 1f, 1f, 10 * MS);
+		showUndrawn(slot(14, 110, BANKSIDE), 10 * MS);
 
 		overlay.remove(14);
 

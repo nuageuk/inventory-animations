@@ -48,7 +48,6 @@ import net.runelite.api.gameval.InventoryID;
 import net.runelite.client.callback.ClientThread;
 import net.runelite.client.config.ConfigManager;
 import net.runelite.client.eventbus.Subscribe;
-import net.runelite.client.game.ItemVariationMapping;
 import net.runelite.client.plugins.Plugin;
 import net.runelite.client.plugins.PluginDescriptor;
 import net.runelite.client.ui.overlay.OverlayManager;
@@ -135,12 +134,15 @@ public class InventoryAnimationsPlugin extends Plugin
 	{
 		overlayManager.remove(fadeOut);
 		overlayManager.remove(scaleIn);
+		// The plugin may start again before the client thread runs this, so it must undo the animations being shut down, not the next ones
+		final InventoryFadeIn stopping = fadeIn;
 		clientThread.invoke(() ->
 		{
 			tracker.reset();
 			equipmentTracker.reset();
 			consumptions.clear();
-			clearAnimations();
+			stopping.restoreAll();
+			fadeOut.clear();
 		});
 	}
 
@@ -242,30 +244,27 @@ public class InventoryAnimationsPlugin extends Plugin
 			final boolean consumed = consumption != null && before != null && before.getId() == consumption.itemId
 				&& client.getTickCount() - consumption.tick <= CONSUMPTION_TICKS
 				&& (consumption.food ? config.animateFood() : config.animatePotions());
-			// A worn item that changes into another of its family, as with charges or degrading, is not being equipped
-			final boolean variant = equipment && appeared && before != null
-				&& ItemVariationMapping.map(before.getId()) == ItemVariationMapping.map(items[slot].getId());
 
+			// Whatever was running on the slot belongs to what it held before, and is replaced by whatever starts below
 			fadeOut.cancel(key);
-			if (!appeared || variant)
-			{
-				fadeIn.cancel(key);
-			}
+			fadeIn.cancel(key);
 
-			if (consumed && changes.removed.containsKey(slot) && consumption.food)
+			// An item that is replaced by another, as food or a potion consumed in part or a worn item that is swapped or changes charge,
+			// turns into it as one transition instead of leaving and appearing separately
+			final InventoryFadeIn.Kind kind = !appeared || before == null ? null
+				: equipment ? InventoryFadeIn.Kind.EQUIPMENT
+				: !consumed ? null
+				: consumption.food ? InventoryFadeIn.Kind.EATING : InventoryFadeIn.Kind.DRINKING;
+			if (kind != null)
 			{
-				fadeOut.addEaten(key, before, now);
-			}
-			else if (consumed && appeared || variant && config.fadeOut())
-			{
-				fadeOut.addConsumed(key, before, items[slot].getId(), now);
+				fadeIn.transition(key, before, items[slot], kind, now);
 			}
 			else if (changes.removed.containsKey(slot))
 			{
 				fadeOut.add(key, changes.removed.get(slot), now);
 			}
 
-			if (appeared && !variant)
+			if (appeared && kind == null)
 			{
 				fadeIn.expect(key, items[slot].getId(), now);
 			}
