@@ -40,6 +40,9 @@ final class InventorySlots
 	/** How long an animation waits for the client to redraw its slot before giving up on it. */
 	static final long REDRAW_TIMEOUT_NANOS = 1_000_000_000L;
 
+	/** The inventories shown beside the bank and the equipment stats screen, in place of the inventory tab. */
+	private static final int[] SIDE_INVENTORIES = {InterfaceID.Bankside.ITEMS, InterfaceID.EquipmentSide.ITEMS};
+
 	/** The key of the first equipment slot, which is above every inventory slot. */
 	static final int EQUIPMENT_KEY = 100;
 
@@ -79,7 +82,7 @@ final class InventorySlots
 
 	private static int activeId(Client client)
 	{
-		for (int id : new int[]{InterfaceID.Bankside.ITEMS, InterfaceID.EquipmentSide.ITEMS})
+		for (int id : SIDE_INVENTORIES)
 		{
 			final Widget side = client.getWidget(id);
 			if (side != null && !side.isHidden())
