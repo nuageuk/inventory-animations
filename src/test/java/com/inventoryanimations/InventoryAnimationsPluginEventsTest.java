@@ -345,4 +345,68 @@ public class InventoryAnimationsPluginEventsTest
 		verify(fadeIn).expect(eq(ITEM_SLOT + 1), eq(DOSE_3), anyLong());
 		verify(fadeOut, never()).addConsumed(anyInt(), org.mockito.ArgumentMatchers.any(), anyInt(), anyLong());
 	}
+
+	private static final int SHIELD = InventorySlots.EQUIPMENT_KEY + EquipmentInventorySlot.SHIELD.getSlotIdx();
+	private static final int HEAD = InventorySlots.EQUIPMENT_KEY + EquipmentInventorySlot.HEAD.getSlotIdx();
+	private static final int GLORY_4 = 1712;
+	private static final int GLORY_3 = 1710;
+	private static final int TWO_HANDED_SWORD = 1307;
+	private static final int DEFENDER = 8844;
+
+	private void wornSlots(int... slotsAndItems)
+	{
+		final Item[] items = new Item[14];
+		java.util.Arrays.fill(items, EMPTY);
+		for (int i = 0; i < slotsAndItems.length; i += 2)
+		{
+			items[slotsAndItems[i]] = new Item(slotsAndItems[i + 1], 1);
+		}
+		change(InventoryID.WORN, items);
+	}
+
+	@Test
+	public void aTwoHandedWeaponDisplacesTheShield()
+	{
+		wornSlots(EquipmentInventorySlot.WEAPON.getSlotIdx(), SWORD, EquipmentInventorySlot.SHIELD.getSlotIdx(), DEFENDER);
+		wornSlots(EquipmentInventorySlot.WEAPON.getSlotIdx(), TWO_HANDED_SWORD);
+
+		verify(fadeIn).expect(eq(WEAPON), eq(TWO_HANDED_SWORD), anyLong());
+		verify(fadeOut).add(eq(SHIELD), org.mockito.ArgumentMatchers.argThat(item -> item.getId() == DEFENDER), anyLong());
+		verify(fadeOut, never()).add(eq(WEAPON), org.mockito.ArgumentMatchers.any(), anyLong());
+	}
+
+	@Test
+	public void depositingEverythingWornFadesEverySlotOut()
+	{
+		wornSlots(0, 1137, 1, 1007, 3, SWORD, 5, DEFENDER, 13, ARROWS);
+		wornSlots();
+
+		verify(fadeOut).add(eq(HEAD), org.mockito.ArgumentMatchers.any(), anyLong());
+		verify(fadeOut).add(eq(InventorySlots.EQUIPMENT_KEY + 1), org.mockito.ArgumentMatchers.any(), anyLong());
+		verify(fadeOut).add(eq(WEAPON), org.mockito.ArgumentMatchers.any(), anyLong());
+		verify(fadeOut).add(eq(SHIELD), org.mockito.ArgumentMatchers.any(), anyLong());
+		verify(fadeOut).add(eq(AMMO), org.mockito.ArgumentMatchers.any(), anyLong());
+		// Only the five items worn at the start were faded in
+		verify(fadeIn, org.mockito.Mockito.times(5)).expect(anyInt(), anyInt(), anyLong());
+	}
+
+	@Test
+	public void aWornItemLosingAChargeIsNotEquippedAgain()
+	{
+		wornSlots(EquipmentInventorySlot.AMULET.getSlotIdx(), GLORY_4);
+		wornSlots(EquipmentInventorySlot.AMULET.getSlotIdx(), GLORY_3);
+
+		verify(fadeIn, never()).expect(eq(InventorySlots.EQUIPMENT_KEY + 2), eq(GLORY_3), anyLong());
+		verify(fadeOut, never()).add(anyInt(), org.mockito.ArgumentMatchers.any(), anyLong());
+		verify(fadeIn).cancel(InventorySlots.EQUIPMENT_KEY + 2);
+	}
+
+	@Test
+	public void aDifferentAmuletReplacingAnotherIsStillEquipped()
+	{
+		wornSlots(EquipmentInventorySlot.AMULET.getSlotIdx(), GLORY_4);
+		wornSlots(EquipmentInventorySlot.AMULET.getSlotIdx(), 1731);
+
+		verify(fadeIn).expect(eq(InventorySlots.EQUIPMENT_KEY + 2), eq(1731), anyLong());
+	}
 }

@@ -46,6 +46,7 @@ import net.runelite.api.gameval.InventoryID;
 import net.runelite.client.callback.ClientThread;
 import net.runelite.client.config.ConfigManager;
 import net.runelite.client.eventbus.Subscribe;
+import net.runelite.client.game.ItemVariationMapping;
 import net.runelite.client.plugins.Plugin;
 import net.runelite.client.plugins.PluginDescriptor;
 import net.runelite.client.ui.overlay.OverlayManager;
@@ -240,6 +241,13 @@ public class InventoryAnimationsPlugin extends Plugin
 		}
 		for (int slot : changes.appeared)
 		{
+			// Worn items that gain or lose a charge or degrade change id in place, which is not an item being equipped
+			final Item before = changes.before.get(slot);
+			if (equipment && before != null && ItemVariationMapping.map(before.getId()) == ItemVariationMapping.map(items[slot].getId()))
+			{
+				fadeIn.cancel(base + slot);
+				continue;
+			}
 			fadeIn.expect(base + slot, items[slot].getId(), now);
 		}
 		changes.increased.forEach(slot -> fadeIn.pulse(base + slot, items[slot], true, now));
