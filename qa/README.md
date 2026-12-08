@@ -131,9 +131,44 @@ Found with a second diagnostic build (the `[IA-DIAG2]` log, branch `diag/equipme
 
 Manual checks (live client; each ends with every slot native):
 
-- [ ] Deposit box: right-click Bank on one worn item; Deposit worn items; right-click Remove a worn item. Each leaves its worn slot with a fade, and a removed item arrives in the inventory beside it. Nothing is drawn over an unrelated slot.
-- [ ] Bank worn view: Remove a worn item (it leaves the worn slot and arrives in the adjacent inventory), right-click Deposit an item from that inventory, and Wear one (it leaves the inventory and fades in on the worn slot).
-- [ ] Both of the above with Animate while banking off: nothing animates in either interface, and the inventory tab animates as normal afterwards.
-- [ ] Switch between the bank's inventory and worn views in the middle of an animation: every slot ends native.
-- [ ] Death's coffer and trading exclusion (still to be accepted): a trade shows no animation in the inventory, and the death's coffer inventory animates.
+- [x] Deposit box: right-click Bank on one worn item; Deposit worn items; right-click Remove a worn item. Each leaves its worn slot with a fade, and a removed item arrives in the inventory beside it. Nothing is drawn over an unrelated slot.
+- [x] Bank worn view: Remove a worn item (it leaves the worn slot and arrives in the adjacent inventory), right-click Deposit an item from that inventory, and Wear one (it leaves the inventory and fades in on the worn slot).
+- [x] Both of the above with Animate while banking off: nothing animates in either interface, and the inventory tab animates as normal afterwards.
+- [x] Switch between the bank's inventory and worn views in the middle of an animation: every slot ends native.
+- [x] Death's coffer and trading exclusion : a trade shows no animation in the inventory, and the death's coffer inventory animates.
 - [ ] Item sets and the party chest remain unsupported until their widgets are captured.
+
+## Manual acceptance record (live client, 2026-12-08)
+
+Accepted, with the production build of `main` at the time (the worn-equipment fix, `7fe3090`, onwards):
+
+- Standard inventory animations, including combo consumption and rapid equipment switching.
+- Misplaced ghost correction, including drag-swap-then-equip (no misplaced ghost).
+- Grand Exchange side inventory, shop purchases and sales, price checker side inventory (the price checker grid itself is intentionally not animated).
+- Death's coffer side inventory, and trading exclusion (nothing animates in the inventory during a trade).
+- Equipment Stats screen: appearance, removal and replacement.
+- Deposit box: inventory, Deposit all, and the worn panel (right-click Bank, Deposit worn items, Remove).
+- Bank worn equipment view: Remove into the adjacent inventory, Deposit from it, and Wear from it.
+
+Not supported: item sets and the party chest (widgets not captured).
+
+## Compatibility with other plugins
+
+Tried alongside this plugin in the live client:
+
+| Plugin | Result |
+| --- | --- |
+| Inventory Tags | works |
+| Item Charges | counters kept |
+| Bank Recall | works |
+| 117 HD | works |
+| Instant Inventory | items update before the animation starts; nothing breaks. Not a priority: the two effects conflict by nature |
+| Bank Ballet | works, clashes visually. Not a priority |
+| Consumable Cooldowns | the cooldown tint is missing during an animation and reappears abruptly at its end |
+| Inventory ReTexture | animations incompatible |
+
+Source review of the last two, at the revisions the Plugin Hub pins (Consumable Cooldowns `452d4b4`, Inventory ReTexture `83d4fdf`):
+
+- Both draw with a `WidgetItemOverlay`. RuneLite renders those right after the interface is drawn (`Hooks.drawInterface`, layer `MANUAL`), so they sit below any `ABOVE_WIDGETS` overlay.
+- Consumable Cooldowns draws a semi-transparent fill of the item's shape over each item on cooldown, and nothing else. While our overlay draws the item sprite (which is opaque) above the widgets, that fill is underneath it. When the animation ends the native slot is restored and the fill shows again, which is the abrupt change seen. The tint is covered rather than missing, and no widget opacity is shared. Showing it during an animation would mean drawing in that same pass, which loses the above-widgets drawing that the scale and low-frame-rate handling rely on, or drawing the other plugin's tint ourselves, which would be specific to it. Left as a documented limitation.
+- Inventory ReTexture (Hide original sprite is on by default) sets the opacity of a re-textured item's slot to 255 each time it draws and leaves it there, and draws the replacement icon from its overlay. The two plugins use the same opacity value for "native hidden". Our code treats a slot that is already fully hidden as having nothing to animate (`fade.original >= hidden` in `InventoryFadeIn.step`), so appearance, replacement and pulses are skipped there, and it restores only what it wrote. A removal is different: a harness probe with a slot left at opacity 255 draws the ghost of the original item's sprite, not the replacement icon the player sees. Only ReTexture knows which icon is shown, so showing it correctly needs its mapping. Suppressing the ghost for a slot that another plugin has already hidden is a possible small change, but would make those items never animate, and it was not made without a way to confirm it in the client. A new item arriving in a slot before ReTexture has hidden it still animates as the original item, then changes.
