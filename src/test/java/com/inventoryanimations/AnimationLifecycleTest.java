@@ -1,0 +1,358 @@
+/*
+ * Copyright (c) 2026, Oliver <oliver.boniface7@gmail.com>
+ * All rights reserved.
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions are met:
+ *
+ * * Redistributions of source code must retain the above copyright notice, this
+ *   list of conditions and the following disclaimer.
+ *
+ * * Redistributions in binary form must reproduce the above copyright notice,
+ *   this list of conditions and the following disclaimer in the documentation
+ *   and/or other materials provided with the distribution.
+ *
+ * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+ * AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+ * IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+ * DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+ * FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+ * DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+ * SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+ * CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+ * OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+ * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ */
+package com.inventoryanimations;
+
+import java.awt.Rectangle;
+import java.awt.image.BufferedImage;
+import java.lang.reflect.Field;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
+import net.runelite.api.Client;
+import net.runelite.api.EquipmentInventorySlot;
+import net.runelite.api.Item;
+import net.runelite.api.ItemContainer;
+import net.runelite.api.MenuAction;
+import net.runelite.api.MenuEntry;
+import net.runelite.api.ScriptID;
+import net.runelite.api.events.ItemContainerChanged;
+import net.runelite.api.events.MenuOptionClicked;
+import net.runelite.api.events.ScriptPostFired;
+import net.runelite.api.events.WidgetLoaded;
+import net.runelite.api.gameval.InterfaceID;
+import net.runelite.api.gameval.InventoryID;
+import net.runelite.api.widgets.Widget;
+import net.runelite.client.callback.ClientThread;
+import net.runelite.client.game.ItemManager;
+import net.runelite.client.ui.overlay.OverlayManager;
+import net.runelite.client.util.AsyncBufferedImage;
+import org.junit.Before;
+import org.junit.Test;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotEquals;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.Mockito.CALLS_REAL_METHODS;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+/**
+ * Runs the plugin with its real tracker, fades and overlays over fake widgets that behave like the client's,
+ * and checks the pixels drawn and the opacities left behind. Each frame is drawn at a time some way ahead of the present.
+ */
+public class AnimationLifecycleTest
+{
+	private static final long MS = 1_000_000L;
+	private static final int RED = 0xFFFF0000;
+	private static final int SWORD = 1277;
+	private static final int OTHER_SWORD = 1279;
+	private static final int PIE = 2325;
+	private static final int EMPTY_ID = -1;
+	private static final int SWORD_SLOT = 3;
+	private static final int PIE_SLOT = 5;
+	private static final int WEAPON = InventorySlots.EQUIPMENT_KEY + EquipmentInventorySlot.WEAPON.getSlotIdx();
+	private static final Rectangle SWORD_SLOT_BOUNDS = new Rectangle(40, 60, 36, 32);
+	private static final Rectangle PIE_SLOT_BOUNDS = new Rectangle(100, 60, 36, 32);
+	private static final Rectangle WEAPON_BOUNDS = new Rectangle(200, 60, 36, 32);
+
+	/** A widget whose item and opacity are changed the way the client changes them. */
+	private static class FakeSlot
+	{
+		private final Widget widget = mock(Widget.class);
+		private final AtomicInteger item;
+		private final AtomicInteger opacity = new AtomicInteger();
+
+		private FakeSlot(int parentId, int index, Rectangle bounds, int item)
+		{
+			this.item = new AtomicInteger(item);
+			when(widget.getParentId()).thenReturn(parentId);
+			when(widget.getIndex()).thenReturn(index);
+			when(widget.getBounds()).thenReturn(bounds);
+			when(widget.getItemId()).thenAnswer(invocation -> this.item.get());
+			when(widget.isHidden()).thenAnswer(invocation -> this.item.get() == EMPTY_ID);
+			when(widget.getOpacity()).thenAnswer(invocation -> opacity.get());
+			when(widget.setOpacity(anyInt())).thenAnswer(invocation ->
+			{
+				opacity.set(invocation.getArgument(0));
+				return widget;
+			});
+		}
+	}
+
+	private final Client client = mock(Client.class);
+	private final ClientThread clientThread = mock(ClientThread.class);
+	private final ItemManager itemManager = mock(ItemManager.class);
+	private final InventoryAnimationsConfig config = mock(InventoryAnimationsConfig.class, CALLS_REAL_METHODS);
+	private final InventoryFadeOutOverlay fadeOut = new InventoryFadeOutOverlay(client, itemManager, config);
+	private final InventoryScaleInOverlay scaleIn = new InventoryScaleInOverlay(client, itemManager);
+	private final InventoryAnimationsPlugin plugin = new InventoryAnimationsPlugin();
+	private final Widget items = mock(Widget.class);
+	private final Map<Integer, FakeSlot> inventory = new HashMap<>();
+	private FakeSlot sword;
+	private FakeSlot pie;
+	private FakeSlot weapon;
+
+	private void inject(String name, Object value) throws Exception
+	{
+		final Field field = InventoryAnimationsPlugin.class.getDeclaredField(name);
+		field.setAccessible(true);
+		field.set(plugin, value);
+	}
+
+	private InventoryFadeIn fadeIn() throws Exception
+	{
+		final Field field = InventoryAnimationsPlugin.class.getDeclaredField("fadeIn");
+		field.setAccessible(true);
+		return (InventoryFadeIn) field.get(plugin);
+	}
+
+	@Before
+	public void setUp() throws Exception
+	{
+		doReturn(Easing.LINEAR).when(config).easing();
+		doAnswer(invocation ->
+		{
+			((Runnable) invocation.getArgument(0)).run();
+			return null;
+		}).when(clientThread).invoke(any(Runnable.class));
+		final AsyncBufferedImage image = new AsyncBufferedImage(mock(ClientThread.class), 36, 32, BufferedImage.TYPE_INT_ARGB);
+		for (int y = 0; y < 32; y++)
+		{
+			for (int x = 0; x < 36; x++)
+			{
+				image.setRGB(x, y, RED);
+			}
+		}
+		when(itemManager.getImage(anyInt(), anyInt(), anyBoolean())).thenReturn(image);
+
+		when(client.getWidget(InterfaceID.Inventory.ITEMS)).thenReturn(items);
+		sword = inventorySlot(SWORD_SLOT, SWORD_SLOT_BOUNDS, SWORD);
+		pie = inventorySlot(PIE_SLOT, PIE_SLOT_BOUNDS, PIE);
+		final Widget layer = mock(Widget.class);
+		weapon = new FakeSlot(InterfaceID.Wornitems.SLOT3, 1, WEAPON_BOUNDS, EMPTY_ID);
+		when(layer.getChild(1)).thenReturn(weapon.widget);
+		when(client.getWidget(InterfaceID.Wornitems.SLOT3)).thenReturn(layer);
+
+		inject("client", client);
+		inject("clientThread", clientThread);
+		inject("overlayManager", mock(OverlayManager.class));
+		inject("config", config);
+		inject("fadeOut", fadeOut);
+		inject("scaleIn", scaleIn);
+		plugin.startUp();
+
+		// The first snapshots are baselines
+		inventoryChanges(SWORD, PIE);
+		wornChanges(EMPTY_ID);
+	}
+
+	private FakeSlot inventorySlot(int index, Rectangle bounds, int item)
+	{
+		final FakeSlot slot = new FakeSlot(InterfaceID.Inventory.ITEMS, index, bounds, item);
+		when(items.getChild(index)).thenReturn(slot.widget);
+		inventory.put(index, slot);
+		return slot;
+	}
+
+	private void change(int containerId, Item[] contents)
+	{
+		final ItemContainer container = mock(ItemContainer.class);
+		when(container.getItems()).thenReturn(contents);
+		plugin.onItemContainerChanged(new ItemContainerChanged(containerId, container));
+	}
+
+	/** Reports the inventory with the given items in the sword and pie slots, which the client then redraws. */
+	private void inventoryChanges(int inSwordSlot, int inPieSlot)
+	{
+		final Item[] contents = new Item[28];
+		java.util.Arrays.fill(contents, new Item(EMPTY_ID, 0));
+		contents[SWORD_SLOT] = new Item(inSwordSlot, inSwordSlot == EMPTY_ID ? 0 : 1);
+		contents[PIE_SLOT] = new Item(inPieSlot, inPieSlot == EMPTY_ID ? 0 : 1);
+		change(InventoryID.INV, contents);
+		redraw(sword, inSwordSlot);
+		redraw(pie, inPieSlot);
+	}
+
+	/** The client redraws a slot after its container changes, which its script announces. */
+	private void redraw(FakeSlot slot, int item)
+	{
+		if (slot.item.getAndSet(item) != item)
+		{
+			when(client.getScriptActiveWidget()).thenReturn(slot.widget);
+			plugin.onScriptPostFired(new ScriptPostFired(ScriptID.INVENTORY_DRAWITEM));
+		}
+	}
+
+	private void wornChanges(int inWeaponSlot)
+	{
+		final Item[] contents = new Item[14];
+		java.util.Arrays.fill(contents, new Item(EMPTY_ID, 0));
+		contents[EquipmentInventorySlot.WEAPON.getSlotIdx()] = new Item(inWeaponSlot, inWeaponSlot == EMPTY_ID ? 0 : 1);
+		change(InventoryID.WORN, contents);
+		weapon.item.set(inWeaponSlot);
+	}
+
+	private void click(String option, int slot, int itemId)
+	{
+		final MenuEntry entry = mock(MenuEntry.class);
+		when(entry.getOption()).thenReturn(option);
+		when(entry.getType()).thenReturn(MenuAction.CC_OP);
+		when(entry.getParam0()).thenReturn(slot);
+		when(entry.getParam1()).thenReturn(InterfaceID.Inventory.ITEMS);
+		when(entry.getItemId()).thenReturn(itemId);
+		plugin.onMenuOptionClicked(new MenuOptionClicked(entry));
+	}
+
+	/** Draws both overlays the given number of milliseconds ahead of the present, as the client does each frame. */
+	private BufferedImage frame(long aheadMs) throws Exception
+	{
+		final long now = System.nanoTime() + aheadMs * MS;
+		fadeIn().update(now);
+		final BufferedImage canvas = new BufferedImage(300, 120, BufferedImage.TYPE_INT_ARGB);
+		fadeOut.render(canvas.createGraphics(), now);
+		scaleIn.render(canvas.createGraphics(), now);
+		return canvas;
+	}
+
+	private static int pixel(BufferedImage canvas, Rectangle slot)
+	{
+		return canvas.getRGB(slot.x + slot.width / 2, slot.y + slot.height / 2);
+	}
+
+	@Test
+	public void equippingFromTheInventoryAnimatesBothSlotsThenLeavesBothNative() throws Exception
+	{
+		inventoryChanges(EMPTY_ID, PIE);
+		wornChanges(SWORD);
+
+		frame(20);
+		final BufferedImage during = frame(60);
+		assertNotEquals("the sword ghost leaves its inventory slot", 0, pixel(during, SWORD_SLOT_BOUNDS));
+		assertNotEquals("the sword scales into its worn slot", 0, pixel(during, WEAPON_BOUNDS));
+		assertEquals("the native worn icon is held back while it is drawn", 255, weapon.opacity.get());
+		assertEquals("nothing is drawn over the unchanged pie", 0, pixel(during, PIE_SLOT_BOUNDS));
+
+		final BufferedImage after = frame(500);
+		assertEquals(0, pixel(after, SWORD_SLOT_BOUNDS));
+		assertEquals(0, pixel(after, WEAPON_BOUNDS));
+		assertEquals(0, weapon.opacity.get());
+	}
+
+	@Test
+	public void switchingTheWornItemMidAnimationNeverLeavesTheIconHidden() throws Exception
+	{
+		wornChanges(SWORD);
+		frame(20);
+		assertEquals(255, weapon.opacity.get());
+
+		wornChanges(OTHER_SWORD);
+		frame(40);
+		assertNotEquals(0, pixel(frame(60), WEAPON_BOUNDS));
+
+		frame(800);
+		assertEquals(0, pixel(frame(900), WEAPON_BOUNDS));
+		assertEquals(0, weapon.opacity.get());
+	}
+
+	@Test
+	public void disablingThePluginMidAnimationRestoresEveryNativeIcon() throws Exception
+	{
+		wornChanges(SWORD);
+		frame(20);
+		assertEquals(255, weapon.opacity.get());
+
+		plugin.shutDown();
+
+		assertEquals(0, weapon.opacity.get());
+	}
+
+	@Test
+	public void openingTheBankMidAnimationRestoresNativeIconsAndForgetsGhosts() throws Exception
+	{
+		inventoryChanges(EMPTY_ID, PIE);
+		wornChanges(SWORD);
+		frame(20);
+
+		plugin.onWidgetLoaded(new WidgetLoaded());
+		final WidgetLoaded bank = new WidgetLoaded();
+		bank.setGroupId(InterfaceID.BANKSIDE);
+		plugin.onWidgetLoaded(bank);
+
+		final BufferedImage canvas = frame(30);
+		assertEquals(0, weapon.opacity.get());
+		assertEquals(0, pixel(canvas, SWORD_SLOT_BOUNDS));
+		assertEquals(0, pixel(canvas, WEAPON_BOUNDS));
+	}
+
+	@Test
+	public void eatingWhileTheFoodIsStillScalingInRestoresItAndBitesTheGhost() throws Exception
+	{
+		inventoryChanges(SWORD, EMPTY_ID);
+		inventoryChanges(SWORD, PIE);
+		frame(20);
+		assertEquals(255, pie.opacity.get());
+
+		click("Eat", PIE_SLOT, PIE);
+		inventoryChanges(SWORD, EMPTY_ID);
+
+		final BufferedImage canvas = frame(40);
+		assertEquals("the scale-in is cancelled and the slot is native again", 0, pie.opacity.get());
+		assertNotEquals("the eaten pie leaves a ghost", 0, canvas.getRGB(PIE_SLOT_BOUNDS.x + 18, PIE_SLOT_BOUNDS.y + 16)
+			| canvas.getRGB(PIE_SLOT_BOUNDS.x + 5, PIE_SLOT_BOUNDS.y + 5));
+		assertEquals(0, pixel(frame(1000), PIE_SLOT_BOUNDS));
+	}
+
+	@Test
+	public void aPotionDoseFadesIntoTheNextWhileTheNativeItemIsRestoredAtTheEnd() throws Exception
+	{
+		click("Eat", PIE_SLOT, PIE);
+		inventoryChanges(SWORD, OTHER_SWORD);
+		frame(20);
+		assertEquals("the new item scales in over the fading old one", 255, pie.opacity.get());
+		assertNotEquals(0, pixel(frame(40), PIE_SLOT_BOUNDS));
+
+		frame(600);
+		assertEquals(0, pixel(frame(700), PIE_SLOT_BOUNDS));
+		assertEquals(0, pie.opacity.get());
+	}
+
+	@Test
+	public void anOverlayThatIsNotBeingDrawnShowsTheNativeItemAgain() throws Exception
+	{
+		wornChanges(SWORD);
+		// Updates run but the overlay is never drawn, as when the layer it belongs to is not rendered
+		final long drawn = System.nanoTime() + 20 * MS;
+		fadeIn().update(drawn);
+		assertEquals(255, weapon.opacity.get());
+
+		fadeIn().update(drawn + InventoryScaleInOverlay.STALL_NANOS + MS);
+
+		assertEquals(0, weapon.opacity.get());
+	}
+}
