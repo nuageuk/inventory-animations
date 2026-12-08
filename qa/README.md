@@ -118,3 +118,4 @@ Still to check in the live client:
 - [ ] Click a shop's stock, a price checker slot and an offer slot: nothing in the stock or the offers animates.
 - [ ] Drag an item to another slot and equip it straight away, then repeat with a drop and with a deposit: the leaving ghost is drawn where the item was dragged to, never at the slot it came from, and no second copy shows. Note whether the ghost is ever missing, which is intended when two slots could have held the item.
 - [ ] Drag two different items past each other and equip one at once: no ghost appears in the wrong slot.
+- [ ] Graceful legs (or any piece that replaces a worn one): drag it to another slot and equip it at once. The worn piece fades in where you dragged to, with no ghost at the old slot or over the new one. Repeat equipping into an empty worn slot: the ghost leaves from the slot the item was dragged to.

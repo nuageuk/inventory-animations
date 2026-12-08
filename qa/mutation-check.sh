@@ -74,3 +74,6 @@ mutate "the deposit box is not banking" $M/InventorySlots.java 	"InterfaceID.Ban
 mutate "opening a panel does not clear the animations under way" $M/InventorySlots.java 	"if (WidgetUtil.componentToInterface(id) == groupId)" "if (false)"
 mutate "the shop's inventory is not resolved" $M/InventorySlots.java 	"InterfaceID.Shopside.ITEMS, " ""
 mutate "the empty slot item is not taken as empty" $M/InventorySlots.java 	"itemId == EMPTY_SLOT_ITEM" "false"
+mutate "the click that moved an item is not used to place its ghost" $M/InventoryAnimationsPlugin.java 	"if (clickedItem == removed.getId() && clickedSlot != slot" "if (false && clickedItem == removed.getId() && clickedSlot != slot"
+mutate "a ghost is drawn over the item that replaced it where it was moved to" $M/InventoryAnimationsPlugin.java 	"return items[clickedSlot].getId() == -1 ? clickedSlot : -1;" "return clickedSlot;"
+mutate "a ghost is relocated over an item that has arrived" $M/InventoryAnimationsPlugin.java 	"if (items[other].getId() != -1 || found != -1)" "if (found != -1)"
