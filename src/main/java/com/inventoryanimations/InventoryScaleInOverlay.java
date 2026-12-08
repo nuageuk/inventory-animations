@@ -84,8 +84,13 @@ class InventoryScaleInOverlay extends Overlay
 	/** Returns the sprite for the slot's current contents, or null if it has not been drawn yet. */
 	BufferedImage sprite(Widget slot)
 	{
-		final int quantity = slot.getItemQuantity();
-		final BufferedImage image = itemManager.getImage(slot.getItemId(), quantity, quantity > 1);
+		return sprite(slot.getItemId(), slot.getItemQuantity());
+	}
+
+	/** Returns the sprite for the item, or null if it has not been drawn yet. */
+	BufferedImage sprite(int itemId, int quantity)
+	{
+		final BufferedImage image = itemManager.getImage(itemId, quantity, quantity > 1);
 		for (int y = 0; y < image.getHeight(); y++)
 		{
 			for (int x = 0; x < image.getWidth(); x++)

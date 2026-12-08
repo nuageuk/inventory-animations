@@ -51,7 +51,7 @@ public interface InventoryAnimationsConfig extends Config
 	@ConfigItem(
 		keyName = "animateFood",
 		name = "Animate eating",
-		description = "Show partly eaten food changing into what remains. Uses the fade out duration and visibility",
+		description = "Show partly eaten food blending into what remains. Uses the fade out duration",
 		position = 2
 	)
 	default boolean animateFood()
@@ -62,7 +62,7 @@ public interface InventoryAnimationsConfig extends Config
 	@ConfigItem(
 		keyName = "animatePotions",
 		name = "Animate drinking",
-		description = "Show a drunk potion fading into its next dose or empty container. Uses the fade out duration and visibility",
+		description = "Show a drunk potion blending into its next dose or empty container. Uses the fade out duration",
 		position = 3
 	)
 	default boolean animatePotions()

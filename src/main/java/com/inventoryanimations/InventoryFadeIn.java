@@ -78,6 +78,10 @@ class InventoryFadeIn
 		private long start = NOT_STARTED;
 		/** Set when the overlay draws this item scaled in place of the native sprite, which is held invisible. */
 		private BufferedImage sprite;
+		/** The item this one replaces, for a transition that interpolates between the two sprites, or UNSET. */
+		private int previousId = UNSET;
+		private int previousQuantity;
+		private SpriteBlend blend;
 		private Widget widget;
 		/** The opacity the slot had before we touched it, or that another writer last set. */
 		private int original;
@@ -160,6 +164,26 @@ class InventoryFadeIn
 			(increase ? config.pulseUpScale() : config.pulseDownScale()) / 100f, true));
 	}
 
+	/**
+	 * Registers a transition from the item that was in the slot to the one that has replaced it, in which the overlay interpolates
+	 * between their sprites at normal size while the native one is held invisible. It begins once the slot is redrawn,
+	 * and only if both sprites are ready, so that otherwise nothing is hidden. It replaces any animation still running on the slot,
+	 * and runs for as long as a fade out does.
+	 */
+	void transition(int slot, Item before, Item after, long now)
+	{
+		if (scaleIn == null)
+		{
+			return;
+		}
+
+		cancel(slot);
+		final Fade fade = new Fade(slot, after.getId(), ANY_QUANTITY, now, TimeUnit.MILLISECONDS.toNanos(config.fadeOutDuration()), 0, 0, 1f, false);
+		fade.previousId = before.getId();
+		fade.previousQuantity = before.getQuantity();
+		fades.put(slot, fade);
+	}
+
 	void cancel(int slot)
 	{
 		final Fade fade = fades.remove(slot);
@@ -218,6 +242,23 @@ class InventoryFadeIn
 	private boolean acquire(Fade fade, Widget slot)
 	{
 		fade.begun = true;
+		if (fade.previousId != UNSET)
+		{
+			// Without both sprites there is nothing to interpolate, and the native item is simply left to show
+			fade.sprite = scaleIn.sprite(slot);
+			final BufferedImage previous = scaleIn.sprite(fade.previousId, fade.previousQuantity);
+			if (fade.sprite == null || previous == null)
+			{
+				fade.sprite = null;
+				fade.duration = 0;
+				return false;
+			}
+
+			fade.blend = new SpriteBlend(previous, fade.sprite);
+			fade.duration = fade.fadeDuration;
+			return true;
+		}
+
 		// The native sprite is only suppressed if there is a replacement ready to draw; otherwise this only fades
 		fade.sprite = fade.scaleDuration == 0 ? null : scaleIn.sprite(slot);
 		fade.duration = fade.sprite == null ? fade.fadeDuration : Math.max(fade.fadeDuration, fade.scaleDuration);
@@ -338,7 +379,12 @@ class InventoryFadeIn
 		}
 
 		final Easing easing = config.easing();
-		if (fade.sprite == null)
+		if (fade.blend != null)
+		{
+			fade.applied = HIDDEN;
+			scaleIn.show(fade.key, slot, fade.blend.at(easing.apply(elapsed / (float) fade.fadeDuration)), 1f, 1f, now);
+		}
+		else if (fade.sprite == null)
 		{
 			final float eased = easing.apply(elapsed / (float) fade.fadeDuration);
 			fade.applied = fade.startOpacity + (int) ((fade.original - fade.startOpacity) * eased);

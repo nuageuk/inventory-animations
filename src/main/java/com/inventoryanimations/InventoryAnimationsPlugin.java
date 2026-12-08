@@ -252,7 +252,13 @@ public class InventoryAnimationsPlugin extends Plugin
 				fadeIn.cancel(key);
 			}
 
-			if (consumed && appeared || variant && config.fadeOut())
+			// Food or a potion that is consumed in part turns into what remains, which is shown as one transition
+			final boolean transition = consumed && appeared;
+			if (transition)
+			{
+				fadeIn.transition(key, before, items[slot], now);
+			}
+			else if (variant && config.fadeOut())
 			{
 				fadeOut.addConsumed(key, before, items[slot].getId(), now);
 			}
@@ -261,7 +267,7 @@ public class InventoryAnimationsPlugin extends Plugin
 				fadeOut.add(key, changes.removed.get(slot), now);
 			}
 
-			if (appeared && !variant)
+			if (appeared && !variant && !transition)
 			{
 				fadeIn.expect(key, items[slot].getId(), now);
 			}

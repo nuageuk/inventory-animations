@@ -60,7 +60,7 @@ Items that change within their own family while worn, such as a charge being use
 
 ### Eating
 
-Food that is eaten whole fades and shrinks out like any other item. Food that leaves something behind, such as a pie, fades into what remains.
+Food that is eaten whole fades and shrinks out like any other item. Food that leaves something behind, such as a pie, blends smoothly into what remains.
 
 <!--
 CAPTURE (food): assets/demos/eating-partial.gif - eating a pie through both halves.
@@ -69,11 +69,11 @@ CAPTURE (food): assets/demos/eating-partial.gif - eating a pie through both halv
 
 ### Drinking
 
-A drunk potion fades into its next dose, and the last dose into the empty container.
+A drunk potion blends smoothly into its next dose, and the last dose into the empty container. Both sprites stay at their normal size and position while one turns into the other.
 
 <!--
 CAPTURE (potion): assets/demos/drinking-potion-doses.gif - a four-dose potion drunk down to the vial.
-![A potion fading from one dose to the next](assets/demos/drinking-potion-doses.gif)
+![A potion blending from one dose to the next](assets/demos/drinking-potion-doses.gif)
 -->
 
 ### How eating and drinking are detected
@@ -106,7 +106,7 @@ Each effect has its own section with an on/off switch, a duration (50 to 600 ms,
 | Stack increase pulse | Peak size |
 | Stack decrease pulse | Lowest size |
 
-Eating and drinking use the **Fade out** duration and starting visibility.
+Eating and drinking transitions use the **Fade out** duration and the selected easing.
 
 ## Compatibility
 

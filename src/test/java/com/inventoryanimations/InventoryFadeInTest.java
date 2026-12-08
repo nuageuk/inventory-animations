@@ -34,6 +34,7 @@ import net.runelite.api.Item;
 import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.widgets.Widget;
 import org.junit.Before;
+import org.mockito.ArgumentCaptor;
 import org.junit.Test;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
@@ -1422,5 +1423,191 @@ public class InventoryFadeInTest
 		when(side.getItemId()).thenReturn(ITEM);
 		fadeIn.update(2 * MS);
 		assertEquals(START_OPACITY, opacities.get(side).get());
+	}
+
+	private BufferedImage solid(int argb)
+	{
+		final BufferedImage image = new BufferedImage(36, 32, BufferedImage.TYPE_INT_ARGB);
+		for (int y = 0; y < 32; y++)
+		{
+			for (int x = 0; x < 36; x++)
+			{
+				image.setRGB(x, y, argb);
+			}
+		}
+		return image;
+	}
+
+	private static final int RED = 0xFFFF0000;
+	private static final int BLUE = 0xFF0000FF;
+
+	/** Registers a transition from OTHER_ITEM, drawn blue, into ITEM, drawn red, and draws the slot as the client does. */
+	private void transitionAndDraw(long now)
+	{
+		when(scaleIn.sprite(slot)).thenReturn(solid(RED));
+		when(scaleIn.sprite(eq(OTHER_ITEM), anyInt())).thenReturn(solid(BLUE));
+		scalingFadeIn.transition(SLOT, new Item(OTHER_ITEM, 1), new Item(ITEM, 1), now);
+		scalingFadeIn.onSlotDrawn(slot, now);
+	}
+
+	/** The pixel in the middle of whatever the overlay was last told to draw for the slot, with the scale and opacity it was given. */
+	private int[] lastShown()
+	{
+		final ArgumentCaptor<BufferedImage> image = ArgumentCaptor.forClass(BufferedImage.class);
+		final ArgumentCaptor<Float> scale = ArgumentCaptor.forClass(Float.class);
+		final ArgumentCaptor<Float> alpha = ArgumentCaptor.forClass(Float.class);
+		verify(scaleIn, org.mockito.Mockito.atLeastOnce()).show(eq(SLOT), eq(slot), image.capture(), scale.capture(), alpha.capture(), anyLong());
+		return new int[]{image.getValue().getRGB(18, 16), Math.round(scale.getValue() * 100), Math.round(alpha.getValue() * 100)};
+	}
+
+	@Test
+	public void aTransitionBlendsTheTwoSpritesAtNormalSizeAndOpacity()
+	{
+		transitionAndDraw(0);
+		assertEquals("the native replacement is held invisible", 255, opacity.get());
+		assertEquals(BLUE, lastShown()[0]);
+		assertEquals(100, lastShown()[1]);
+		assertEquals(100, lastShown()[2]);
+
+		scalingFadeIn.update(DURATION_NANOS / 2);
+		assertEquals(0xFF800080, lastShown()[0]);
+		assertEquals("normal size", 100, lastShown()[1]);
+		assertEquals("fully opaque", 100, lastShown()[2]);
+		assertEquals(255, opacity.get());
+
+		scalingFadeIn.update(DURATION_NANOS);
+		assertEquals("the native item is back", 0, opacity.get());
+		verify(scaleIn).remove(SLOT);
+	}
+
+	@Test
+	public void aTransitionUsesTheConfiguredEasingAndDoesNotNeedTheOtherEffects()
+	{
+		doReturn(false).when(config).fadeIn();
+		doReturn(false).when(config).scaleIn();
+		doReturn(Easing.EASE_IN_CUBIC).when(config).easing();
+		transitionAndDraw(0);
+
+		scalingFadeIn.update(DURATION_NANOS / 2);
+
+		// An eighth of the way, where linear would be half way
+		assertEquals("an eighth of the way to red", 32, lastShown()[0] >> 16 & 0xFF);
+		assertEquals(255, opacity.get());
+	}
+
+	@Test
+	public void aTransitionLastsAsLongAsTheFadeOutDuration()
+	{
+		doReturn(300).when(config).fadeOutDuration();
+		transitionAndDraw(0);
+
+		scalingFadeIn.update(200 * MS);
+
+		assertEquals(255, opacity.get());
+		scalingFadeIn.update(300 * MS);
+		assertEquals(0, opacity.get());
+	}
+
+	@Test
+	public void aTransitionWithoutBothSpritesLeavesTheNativeItemAlone()
+	{
+		when(scaleIn.sprite(slot)).thenReturn(solid(RED));
+		when(scaleIn.sprite(eq(OTHER_ITEM), anyInt())).thenReturn(null);
+		scalingFadeIn.transition(SLOT, new Item(OTHER_ITEM, 1), new Item(ITEM, 1), 0);
+		scalingFadeIn.onSlotDrawn(slot, 0);
+		scalingFadeIn.update(MS);
+
+		assertEquals(0, opacity.get());
+		verify(scaleIn, never()).show(anyInt(), any(), any(), anyFloat(), anyFloat(), anyLong());
+
+		when(scaleIn.sprite(slot)).thenReturn(null);
+		when(scaleIn.sprite(eq(OTHER_ITEM), anyInt())).thenReturn(solid(BLUE));
+		scalingFadeIn.transition(SLOT, new Item(OTHER_ITEM, 1), new Item(ITEM, 1), 2 * MS);
+		scalingFadeIn.onSlotDrawn(slot, 2 * MS);
+		scalingFadeIn.update(3 * MS);
+
+		assertEquals(0, opacity.get());
+		verify(scaleIn, never()).show(anyInt(), any(), any(), anyFloat(), anyFloat(), anyLong());
+	}
+
+	@Test
+	public void aTransitionDoesNothingWithoutAnOverlay()
+	{
+		fadeIn.transition(SLOT, new Item(OTHER_ITEM, 1), new Item(ITEM, 1), 0);
+		fadeIn.onSlotDrawn(slot, 0);
+		fadeIn.update(MS);
+
+		assertEquals(0, opacity.get());
+	}
+
+	@Test
+	public void aStalledOverlayRestoresTheNativeItemDuringATransition()
+	{
+		transitionAndDraw(0);
+		when(scaleIn.isStalled(eq(SLOT), anyLong())).thenReturn(true);
+
+		scalingFadeIn.update(DURATION_NANOS / 4);
+
+		assertEquals(0, opacity.get());
+		verify(scaleIn).remove(SLOT);
+	}
+
+	@Test
+	public void draggingTheItemRestoresTheNativeItemDuringATransition()
+	{
+		transitionAndDraw(0);
+		when(client.isDraggingWidget()).thenReturn(true);
+		when(client.getDraggedWidget()).thenReturn(slot);
+
+		scalingFadeIn.update(DURATION_NANOS / 4);
+
+		assertEquals(0, opacity.get());
+	}
+
+	@Test
+	public void aHiddenInventoryRestoresTheNativeItemDuringATransition()
+	{
+		transitionAndDraw(0);
+		when(items.isHidden()).thenReturn(true);
+
+		scalingFadeIn.update(DURATION_NANOS / 4);
+
+		assertEquals(0, opacity.get());
+		verify(scaleIn).remove(SLOT);
+	}
+
+	@Test
+	public void aSecondTransitionReplacesTheFirstAndEndsNative()
+	{
+		transitionAndDraw(0);
+		scalingFadeIn.update(DURATION_NANOS / 2);
+
+		// The slot is drunk from again before the first has finished
+		scalingFadeIn.transition(SLOT, new Item(ITEM, 1), new Item(OTHER_ITEM, 1), DURATION_NANOS / 2);
+		assertEquals("the first is undone straight away", 0, opacity.get());
+		verify(scaleIn).remove(SLOT);
+		when(slot.getItemId()).thenReturn(OTHER_ITEM);
+		when(scaleIn.sprite(slot)).thenReturn(solid(BLUE));
+		when(scaleIn.sprite(eq(ITEM), anyInt())).thenReturn(solid(RED));
+		scalingFadeIn.onSlotDrawn(slot, DURATION_NANOS / 2);
+		assertEquals(255, opacity.get());
+		assertEquals(RED, lastShown()[0]);
+
+		scalingFadeIn.update(DURATION_NANOS * 2);
+		assertEquals(0, opacity.get());
+	}
+
+	@Test
+	public void aTransitionIsNotStartedFromStaleContents()
+	{
+		when(scaleIn.sprite(slot)).thenReturn(solid(RED));
+		when(scaleIn.sprite(eq(OTHER_ITEM), anyInt())).thenReturn(solid(BLUE));
+		scalingFadeIn.transition(SLOT, new Item(ITEM, 1), new Item(OTHER_ITEM, 1), 0);
+
+		// The slot is redrawn, but still with the item from before
+		scalingFadeIn.onSlotDrawn(slot, 0);
+
+		assertEquals(0, opacity.get());
+		verify(scaleIn, never()).show(anyInt(), any(), any(), anyFloat(), anyFloat(), anyLong());
 	}
 }

@@ -328,13 +328,14 @@ public class AnimationLifecycleTest
 	}
 
 	@Test
-	public void aPotionDoseFadesIntoTheNextWhileTheNativeItemIsRestoredAtTheEnd() throws Exception
+	public void aPotionDoseBlendsIntoTheNextWhileTheNativeItemIsRestoredAtTheEnd() throws Exception
 	{
 		click("Eat", PIE_SLOT, PIE);
 		inventoryChanges(SWORD, OTHER_SWORD);
 		frame(20);
-		assertEquals("the new item scales in over the fading old one", 255, pie.opacity.get());
-		assertNotEquals(0, pixel(frame(40), PIE_SLOT_BOUNDS));
+		assertEquals("the native item is held while the blend is drawn", 255, pie.opacity.get());
+		// Neither a fade nor a scale is running over the replacement, so a sprite that does not change stays fully opaque
+		assertEquals(RED, frame(40).getRGB(PIE_SLOT_BOUNDS.x + 18, PIE_SLOT_BOUNDS.y + 16));
 
 		frame(600);
 		assertEquals(0, pixel(frame(700), PIE_SLOT_BOUNDS));
