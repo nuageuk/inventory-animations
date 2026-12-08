@@ -66,3 +66,11 @@ mutate "an expired eat click still claims its slot" $M/InventoryAnimationsPlugin
 			{
 				pending.put"
 mutate "two replaced slots that swap their items are treated as replacements" $M/InventoryTracker.java 	"if (!replacedInPlace.contains(other) || other == slot)" "if (!replacedInPlace.contains(other))"
+mutate "a removed item's ghost is not moved to where it was seen" $M/InventoryAnimationsPlugin.java 	"final int seenAt = equipment ? slot : seenAt(slot, changes.removed.get(slot), items);" "final int seenAt = slot;"
+mutate "a ghost is drawn even when several slots could have held the item" $M/InventoryAnimationsPlugin.java 	"					return -1;" "					return slot;"
+mutate "trading does not stop the inventory being resolved" $M/InventorySlots.java 	"return isShown(client, TRADING) ? null : client.getWidget(activeId(client));" "return client.getWidget(activeId(client));"
+mutate "trading does not stop a slot being active" $M/InventorySlots.java 	"return !isShown(client, TRADING) && slot.getParentId() == activeId(client);" "return slot.getParentId() == activeId(client);"
+mutate "the deposit box is not banking" $M/InventorySlots.java 	"InterfaceID.Bankside.ITEMS, InterfaceID.BankDepositbox.INVENTORY);" "InterfaceID.Bankside.ITEMS);"
+mutate "opening a panel does not clear the animations under way" $M/InventorySlots.java 	"if (WidgetUtil.componentToInterface(id) == groupId)" "if (false)"
+mutate "the shop's inventory is not resolved" $M/InventorySlots.java 	"InterfaceID.Shopside.ITEMS, " ""
+mutate "the empty slot item is not taken as empty" $M/InventorySlots.java 	"itemId == EMPTY_SLOT_ITEM" "false"

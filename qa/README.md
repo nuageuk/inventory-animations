@@ -78,20 +78,43 @@ While one of these interfaces replaces the inventory tab, pending animations are
 - [ ] Craft, fletch, make potions, clean herbs, open caskets and uncharge items: each change looks sensible (a replaced item fades in, a used one fades out) and none blends as if eaten.
 - [ ] Switch several worn items at once with a gear switch, including a two-handed weapon, ammunition and a charged amulet: each slot animates, and none stays hidden.
 
-## Side inventories: evidence and the diagnostic build
+## Side inventories: what the diagnostic session showed
 
-From the RuneLite sources (API 1.13.9 and the client plugins), none verified against the live client:
+One session with the diagnostic build (`diag/side-inventory-widgets`, local, never merged) visited each interface once, with a few items held, and changed the inventory once or more at each.
+Observed, summarised (the raw log is not kept):
 
-- `EquipmentSide.ITEMS` slots are drawn by script 154 (`INTERFACE_INV_DRAW_SLOT_BIG`), not 6011, so they are never announced; the plugin binds them once the slot shows its item.
-- The Anti Drag plugin treats `BankDepositbox.INVENTORY` as a container whose dynamic children are slots, built by script 144.
-- The Item Stats plugin hides `GeOffersSide.ITEMS` while it shows its own panel, so that widget can be hidden although the Grand Exchange is open.
-- Nothing in the sources gives the slot-to-child mapping, the redraw script or the timing of `Shopside`, `GeOffersSide`, `GePricecheckerSide`, `DeathCofferSide`, `PartydropSide` or `ItemsetsSide`.
+| Panel | Group | Slots | Empty slot | Redraw after the container event |
+| --- | --- | --- | --- | --- |
+| Inventory tab | 149 | 28, child N is slot N | hidden, empty slot item | after the event, announced by script 6011 |
+| Bank side | 15 | 28 | shown, empty slot item | 1 frame |
+| Shop side | 301 | 28 and one extra child | shown, no item | 1 frame |
+| Death's coffer side | 671 | 28 and one extra child | shown, no item | 1 frame (one visit, one change) |
+| Price checker side | 238 | 28 and one extra child | shown, no item | 1 frame |
+| Equipment Stats side | 85 | 28 and one extra child | shown, no item | 1 frame |
+| Deposit box | 192 | 28, own bounds | shown, empty slot item | not measured |
+| Grand Exchange offers side | 467 | 28 | hidden, empty slot item | not measured |
 
-None of these is supported until the diagnostic output below shows, for each, that child N holds inventory slot N, that its contents follow the inventory, and when it is redrawn.
+The two unmeasured rows were not measured because the diagnostic compared empty slots as "no item" and so never saw them match.
+In every case the panel's widgets still showed the old contents when the container event arrived, and child N held inventory slot N (item and quantity).
+The inventory tab was hidden whenever a panel was shown. Clicks report the slot in `param0` and the panel's widget in `param1`.
+The shop's stock widget matched none of the inventory, as expected. Item sets and party chests were not visited, so they are not supported, and nothing about trading was captured.
+No Instant Inventory or similar prediction plugin was loaded in that session.
+Per-script redraw lists from that session are not reliable (nested scripts report the same widget) and were not used.
 
-`diag/side-inventory-widgets` (local, not for merging) adds `SideInventoryDiagnostics`, which only reads widgets and logs `[IA-DIAG]` lines to `~/.runelite/logs/client.log`.
-Run it with `git checkout diag/side-inventory-widgets` then `./gradlew run`, and with a few items in the inventory open each of: a shop, the deposit box, the Grand Exchange offer screen, the price checker,
-the death coffer, a party chest, an item sets screen, Equipment Stats and the bank. At each, pick up or drop an item once and click an item once. Then send the `[IA-DIAG]` lines.
-Per interface it reports whether the widget is shown, its bounds and parent, how many children there are and how many match the real inventory slot by slot (item and quantity),
-how many frames the widget takes to follow an inventory change, which scripts redraw its children, and what a click reports. The shop's stock widget is included for contrast and must not match.
-Trading is not covered.
+The Item Stats plugin hides the Grand Exchange offers side inventory while it shows its own panel, so that widget can be hidden while the Grand Exchange is open.
+
+Still to check in the live client:
+
+- [ ] Item sets and the party chest (group and component, slots, empties).
+- [ ] The Equipment Stats screen's worn icons, which the diagnostic did not look at.
+- [ ] A drag of an item followed by equipping or dropping it within one tick (see below).
+
+## Manual checks: panels that show the inventory and the ghost position
+
+- [ ] In each of the shop, deposit box, Grand Exchange offers, price checker, death's coffer and Equipment Stats screen: pick up, sell/deposit/equip an item and watch the side inventory. Items fade in where they arrive and out where they leave, and every slot ends normal.
+- [ ] Do the same with Animate while banking off: the deposit box does not animate; the shop and Grand Exchange still do.
+- [ ] Open and close each panel in the middle of an animation: nothing replays, and no icon stays hidden.
+- [ ] Open a trade with the inventory showing: nothing animates in the inventory during the trade, and animations return afterwards.
+- [ ] Click a shop's stock, a price checker slot and an offer slot: nothing in the stock or the offers animates.
+- [ ] Drag an item to another slot and equip it straight away, then repeat with a drop and with a deposit: the leaving ghost is drawn where the item was dragged to, never at the slot it came from, and no second copy shows. Note whether the ghost is ever missing, which is intended when two slots could have held the item.
+- [ ] Drag two different items past each other and equip one at once: no ghost appears in the wrong slot.
