@@ -13,9 +13,12 @@ bash qa/mutation-check.sh
 ```
 
 Each line prints `killed` (a test failed, which is wanted) or `SURVIVED`.
+The mutants cover restoration (opacity guard, parent change, interface hidden, end of animation, shutdown), cancellation (new item, other clicks,
+drag, stall by time and by frames), and the shared interpolation (easing, premultiplied alpha, drain threshold and style).
+Add a mutant here whenever a safeguard is added to `src/main`.
 
 ## Stress and timing
 
 `StressTest` prints timings for a full inventory of ghosts and for idle frames. Run it with
 `./gradlew test --tests com.inventoryanimations.StressTest -i`. The numbers come from a headless software canvas and
-say nothing about client frame rate.
+say nothing about client frame rate. The first lines it prints include JIT warm-up, so repeat the run before reading them.
