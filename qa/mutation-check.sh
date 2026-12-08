@@ -27,40 +27,34 @@ PY
 	git checkout -q -- src/main
 }
 
-mutate "no overlay stall recovery" $M/InventoryFadeIn.java \
-	"return isDragged(slot) || scaleIn.isStalled(fade.key, now);" "return isDragged(slot);"
-mutate "no drag fallback" $M/InventoryFadeIn.java \
-	"return isDragged(slot) || scaleIn" "return false || scaleIn"
-mutate "equipment not restored when its interface hides" $M/InventoryFadeIn.java \
-	"if (isEquipment(fade))
+# Multi-line sources are written with $'...' so that tabs and newlines match the files exactly
+mutate "no overlay stall recovery" $M/InventoryFadeIn.java 	"return isDragged(slot) || scaleIn.isStalled(fade.key, now);" "return isDragged(slot);"
+mutate "stall judged by time alone, so a low frame rate is cut short" $M/InventoryScaleInOverlay.java 	"entry.shownSinceDrawn >= STALL_FRAMES && " ""
+mutate "no drag fallback" $M/InventoryFadeIn.java 	"return isDragged(slot) || scaleIn" "return false || scaleIn"
+mutate "restores over another writer's opacity" $M/InventoryFadeIn.java 	"if (fade.applied != UNSET && fade.widget.getOpacity() == fade.applied)" "if (fade.applied != UNSET)"
+mutate "slots that move between interfaces are not restored" $M/InventoryFadeIn.java 	"else if (fade.widget != null && fade.widget.getParentId() != slot.getParentId())" "else if (false)"
+mutate "equipment not restored when its interface hides" $M/InventoryFadeIn.java 	$'if (isEquipment(fade))
 				{
-					restore(fade);
-				}
-				else if" "if (false)
+					restore(fade);' $'if (false)
 				{
-					restore(fade);
-				}
-				else if"
-mutate "other actions on the slot do not cancel an eat click" $M/InventoryAnimationsPlugin.java \
-	"			else
+					restore(fade);'
+mutate "a finished animation leaves its slot hidden" $M/InventoryFadeIn.java 	$'			restore(fade);
+			return true;' $'			return true;'
+mutate "a new item does not cancel the animation on its slot" $M/InventoryAnimationsPlugin.java 	$'			fadeOut.cancel(key);
+			fadeIn.cancel(key);' $'			fadeOut.cancel(key);'
+mutate "other actions on the slot do not cancel an eat click" $M/InventoryAnimationsPlugin.java 	$'			else
 			{
 				consumptions.remove(event.getParam0());
-			}" "			else
+			}' $'			else
 			{
-			}"
-mutate "eat click never expires" $M/InventoryAnimationsPlugin.java \
-	"CONSUMPTION_TICKS = 2" "CONSUMPTION_TICKS = 2000"
-mutate "crossfade ghost ignores its successor" $M/InventoryFadeOutOverlay.java \
-	"return ghost.successor == EMPTY ? InventorySlots.isEmpty(slot) : slot.getItemId() == ghost.successor && !slot.isHidden();" \
-	"return InventorySlots.isEmpty(slot);"
-mutate "shutdown keeps animations" $M/InventoryAnimationsPlugin.java \
-	"			equipmentTracker.reset();
-			consumptions.clear();
-			clearAnimations();
-		});" "			equipmentTracker.reset();
-			consumptions.clear();
-		});"
-mutate "item families are not recognised" $M/InventoryAnimationsPlugin.java \
-	"ItemVariationMapping.map(before.getId()) == ItemVariationMapping.map(items[slot].getId())" "false"
-mutate "ghost drawn over a hidden inventory tab" $M/InventoryFadeOutOverlay.java \
-	"|| entry.getKey() < InventorySlots.EQUIPMENT_KEY && !inventoryShown" ""
+			}'
+mutate "eat click never expires" $M/InventoryAnimationsPlugin.java 	"CONSUMPTION_TICKS = 2" "CONSUMPTION_TICKS = 2000"
+mutate "shutdown keeps animations" $M/InventoryAnimationsPlugin.java 	$'			stopping.restoreAll();
+' ""
+mutate "shutdown restores whatever is running by then, not what it stopped" $M/InventoryAnimationsPlugin.java 	"stopping.restoreAll();" "fadeIn.restoreAll();"
+mutate "ghost drawn over a hidden inventory tab" $M/InventoryFadeOutOverlay.java 	"|| entry.getKey() < InventorySlots.EQUIPMENT_KEY && !inventoryShown" ""
+mutate "blend ignores the transition's easing" $M/InventoryFadeIn.java 	"fade.blend.at(fade.easing.apply(elapsed / (float) fade.fadeDuration))" "fade.blend.at(elapsed / (float) fade.fadeDuration)"
+mutate "blend uses straight rather than premultiplied alpha" $M/SpriteBlend.java 	"return Math.min(255, Math.round(weighted / alpha));" 	"return Math.min(255, Math.round((from >> shift & 0xFF) + ((to >> shift & 0xFF) - (from >> shift & 0xFF)) * t));"
+mutate "drain applies however much of the sprite changes" $M/SpriteBlend.java 	"changed <= visible / 2" "changed <= visible"
+mutate "drain never applies" $M/SpriteBlend.java 	"drainable && changed > 0" "false && changed > 0"
+mutate "drain does not follow the drinking style" $M/InventoryFadeIn.java 	"kind == Kind.DRINKING && config.drinkingStyle() == DrinkingStyle.DRAIN" "kind == Kind.DRINKING"
