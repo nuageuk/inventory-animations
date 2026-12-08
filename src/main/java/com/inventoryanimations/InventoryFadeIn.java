@@ -38,7 +38,7 @@ import net.runelite.api.widgets.Widget;
 
 /**
  * Animates newly appeared inventory items in, by animating the opacity of their native slot widgets.
- * Where an {@link InventoryScaleInOverlay} is available the native sprite is instead held invisible
+ * Where an {@link InventoryScaleInOverlay} can draw the item the native sprite is instead held invisible
  * while the overlay draws it scaling up.
  * Only the opacity is touched, never the item, bounds or visibility, so clicks behave as normal.
  * Must be used from the client thread.
@@ -109,7 +109,6 @@ class InventoryFadeIn
 
 	private final Client client;
 	private final InventoryAnimationsConfig config;
-	/** Null when scaling is not in use, which leaves only the opacity fade. */
 	private final InventoryScaleInOverlay scaleIn;
 	private final Map<Integer, Fade> fades = new HashMap<>();
 	/** Read after a sprite has been fetched, so that the time taken to fetch it is not spent from the animation. */
@@ -132,7 +131,7 @@ class InventoryFadeIn
 	void expect(int slot, int itemId, long now)
 	{
 		final boolean fade = config.fadeIn();
-		final boolean scale = scaleIn != null && config.scaleIn();
+		final boolean scale = config.scaleIn();
 		if (!fade && !scale)
 		{
 			return;
@@ -152,7 +151,7 @@ class InventoryFadeIn
 	 */
 	void pulse(int slot, Item item, boolean increase, long now)
 	{
-		if (scaleIn == null || !(increase ? config.pulseUp() : config.pulseDown()))
+		if (!(increase ? config.pulseUp() : config.pulseDown()))
 		{
 			return;
 		}
@@ -177,11 +176,6 @@ class InventoryFadeIn
 	 */
 	void transition(int slot, Item before, Item after, Kind kind, long now)
 	{
-		if (scaleIn == null)
-		{
-			return;
-		}
-
 		cancel(slot);
 		final int duration = kind == Kind.EATING ? config.eatingDuration() : kind == Kind.DRINKING ? config.drinkingDuration() : config.equipmentDuration();
 		final Easing easing = kind == Kind.EATING ? config.eatingEasing() : kind == Kind.DRINKING ? config.drinkingEasing() : config.equipmentEasing();

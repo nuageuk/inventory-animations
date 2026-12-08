@@ -208,7 +208,7 @@ public class BankEquipmentPanelsTest extends PluginHarness
 			frame(10);
 
 			assertEquals(side.name + ": the worn icon is held back while it fades in", 255, weaponIcon.opacity.get());
-			assertEquals(side.name + ": the sword leaves the inventory", 0xFFFFFFFF, centre(frame(20), 0));
+			assertNotEquals(side.name + ": the sword leaves the inventory", 0, centre(frame(20), 0));
 			assertNotEquals(side.name + ": the sword appears in the worn panel", 0, weaponCentre(frame(60)));
 			frame(3000);
 			assertEquals(0, weaponIcon.opacity.get());

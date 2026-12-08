@@ -126,9 +126,9 @@ public class StressTest
 		final Client client = mock(Client.class);
 		final ItemManager itemManager = mock(ItemManager.class);
 		final InventoryAnimationsConfig config = mock(InventoryAnimationsConfig.class, CALLS_REAL_METHODS);
-		final InventoryFadeIn fadeIn = new InventoryFadeIn(client, config, null);
-		final InventoryFadeOutOverlay fadeOut = new InventoryFadeOutOverlay(client, itemManager, config);
 		final InventoryScaleInOverlay scaleIn = new InventoryScaleInOverlay(client, itemManager);
+		final InventoryFadeIn fadeIn = new InventoryFadeIn(client, config, scaleIn);
+		final InventoryFadeOutOverlay fadeOut = new InventoryFadeOutOverlay(client, itemManager, config);
 		final Graphics2D graphics = mock(Graphics2D.class);
 
 		final long started = System.nanoTime();

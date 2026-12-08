@@ -79,6 +79,7 @@ public class InventoryFadeOutOverlayTest
 	@Before
 	public void setUp()
 	{
+		PluginHarness.pinDurations(config);
 		doReturn(Easing.LINEAR).when(config).easing();
 		when(graphics.create()).thenReturn(graphics);
 		when(client.getWidget(InterfaceID.Inventory.ITEMS)).thenReturn(items);

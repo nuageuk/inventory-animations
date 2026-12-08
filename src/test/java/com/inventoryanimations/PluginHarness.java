@@ -163,6 +163,23 @@ abstract class PluginHarness
 	final int[] contents = new int[28];
 	int tick = 100;
 
+	/**
+	 * Pins every duration to the 150 ms these tests were written around, so that they time the animations and not the defaults,
+	 * which {@link InventoryAnimationsConfigTest} covers.
+	 */
+	static void pinDurations(InventoryAnimationsConfig config)
+	{
+		doReturn(150).when(config).fadeInDuration();
+		doReturn(150).when(config).fadeOutDuration();
+		doReturn(150).when(config).scaleInDuration();
+		doReturn(150).when(config).scaleOutDuration();
+		doReturn(150).when(config).pulseUpDuration();
+		doReturn(150).when(config).pulseDownDuration();
+		doReturn(150).when(config).eatingDuration();
+		doReturn(150).when(config).drinkingDuration();
+		doReturn(150).when(config).equipmentDuration();
+	}
+
 	void inject(String name, Object value) throws Exception
 	{
 		final Field field = InventoryAnimationsPlugin.class.getDeclaredField(name);
@@ -196,6 +213,7 @@ abstract class PluginHarness
 	@Before
 	public void setUp() throws Exception
 	{
+		pinDurations(config);
 		doReturn(Easing.LINEAR).when(config).eatingEasing();
 		doReturn(Easing.LINEAR).when(config).drinkingEasing();
 		doAnswer(invocation ->
