@@ -53,9 +53,13 @@ class InventoryScaleInOverlay extends Overlay
 		private BufferedImage sprite;
 		private float scale;
 		private float alpha;
-		/** When a frame was first begun without this having been drawn since. */
-		private long undrawnSince = DRAWN;
-		private boolean stalled;
+		/** When this was first shown or last drawn, whichever is later. Updating the entry does not refresh it. */
+		private long lastDrawn;
+
+		private Scaled(long now)
+		{
+			this.lastDrawn = now;
+		}
 	}
 
 	/**
@@ -63,7 +67,6 @@ class InventoryScaleInOverlay extends Overlay
 	 * This is well beyond the interval between the client's own draws, which is 20 ms.
 	 */
 	static final long STALL_NANOS = 50_000_000L;
-	private static final long DRAWN = Long.MIN_VALUE;
 
 	private final Client client;
 	private final ItemManager itemManager;
@@ -97,9 +100,9 @@ class InventoryScaleInOverlay extends Overlay
 	}
 
 	/** Sets how large and how opaque the slot's sprite is drawn this frame, where 1 is its native size and fully opaque. */
-	void show(Widget slot, BufferedImage sprite, float scale, float alpha)
+	void show(Widget slot, BufferedImage sprite, float scale, float alpha, long now)
 	{
-		final Scaled entry = scaled.computeIfAbsent(slot.getIndex(), i -> new Scaled());
+		final Scaled entry = scaled.computeIfAbsent(slot.getIndex(), i -> new Scaled(now));
 		entry.slot = slot;
 		entry.sprite = sprite;
 		entry.scale = scale;
@@ -112,30 +115,23 @@ class InventoryScaleInOverlay extends Overlay
 	}
 
 	/**
-	 * Call at the start of each frame. This overlay is drawn by RuneLite's layer above all widgets,
-	 * which not every interface layout is known to draw, so a sprite that goes unseen for a while is reported.
+	 * Whether the slot's sprite has not been drawn for some time, so that the native sprite should be shown instead.
+	 * This overlay is drawn by RuneLite's layer above all widgets, which not every interface layout is known to draw.
 	 */
-	void beginFrame(long now)
-	{
-		for (Scaled entry : scaled.values())
-		{
-			if (entry.undrawnSince == DRAWN)
-			{
-				entry.undrawnSince = now;
-			}
-			entry.stalled = now - entry.undrawnSince >= STALL_NANOS;
-		}
-	}
-
-	/** Whether the slot's sprite has not been drawn for some time, so that the native sprite should be shown instead. */
-	boolean isStalled(int slot)
+	boolean isStalled(int slot, long now)
 	{
 		final Scaled entry = scaled.get(slot);
-		return entry != null && entry.stalled;
+		return entry != null && now - entry.lastDrawn >= STALL_NANOS;
 	}
 
 	@Override
 	public Dimension render(Graphics2D graphics)
+	{
+		render(graphics, System.nanoTime());
+		return null;
+	}
+
+	void render(Graphics2D graphics, long now)
 	{
 		for (Scaled entry : scaled.values())
 		{
@@ -146,9 +142,7 @@ class InventoryScaleInOverlay extends Overlay
 			}
 
 			SlotSprite.draw(graphics, entry.sprite, entry.slot.getBounds(), entry.scale, entry.alpha);
-			entry.undrawnSince = DRAWN;
-			entry.stalled = false;
+			entry.lastDrawn = now;
 		}
-		return null;
 	}
 }

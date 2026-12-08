@@ -39,6 +39,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyFloat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.floatThat;
@@ -156,7 +157,7 @@ public class InventoryFadeInTest
 	private void verifyShown(int times, float scale, float alpha)
 	{
 		verify(scaleIn, times(times)).show(eq(slot), eq(sprite), floatThat(value -> Math.abs(value - scale) < 0.001f),
-			floatThat(value -> Math.abs(value - alpha) < 0.001f));
+			floatThat(value -> Math.abs(value - alpha) < 0.001f), anyLong());
 	}
 
 	@Test
@@ -216,7 +217,7 @@ public class InventoryFadeInTest
 
 		assertEquals(START_OPACITY - START_OPACITY / 2, opacity.get());
 		verify(scaleIn, never()).sprite(slot);
-		verify(scaleIn, never()).show(eq(slot), eq(sprite), anyFloat(), anyFloat());
+		verify(scaleIn, never()).show(eq(slot), eq(sprite), anyFloat(), anyFloat(), anyLong());
 	}
 
 	@Test
@@ -243,7 +244,7 @@ public class InventoryFadeInTest
 		scalingFadeIn.onSlotDrawn(slot, 0);
 
 		verify(slot, never()).setOpacity(anyInt());
-		verify(scaleIn, never()).show(eq(slot), eq(sprite), anyFloat(), anyFloat());
+		verify(scaleIn, never()).show(eq(slot), eq(sprite), anyFloat(), anyFloat(), anyLong());
 	}
 
 	@Test
@@ -327,7 +328,7 @@ public class InventoryFadeInTest
 		scalingFadeIn.update(DURATION_NANOS / 2);
 
 		assertEquals(START_OPACITY - START_OPACITY / 2, opacity.get());
-		verify(scaleIn, never()).show(eq(slot), eq(sprite), anyFloat(), anyFloat());
+		verify(scaleIn, never()).show(eq(slot), eq(sprite), anyFloat(), anyFloat(), anyLong());
 	}
 
 	@Test
@@ -338,7 +339,7 @@ public class InventoryFadeInTest
 		appearAndDrawScaled(0);
 
 		assertEquals(255, opacity.get());
-		verify(scaleIn, never()).show(eq(slot), eq(sprite), anyFloat(), anyFloat());
+		verify(scaleIn, never()).show(eq(slot), eq(sprite), anyFloat(), anyFloat(), anyLong());
 	}
 
 	/** Registers a pulse and draws the slot as the client does once it shows the new quantity. */
@@ -402,8 +403,8 @@ public class InventoryFadeInTest
 
 		assertEquals(255, opacities.get(first).get());
 		assertEquals(255, opacities.get(second).get());
-		verify(scaleIn).show(eq(first), eq(sprite), floatThat(value -> Math.abs(value - 0.85f) < 0.001f), eq(1f));
-		verify(scaleIn).show(eq(second), eq(sprite), floatThat(value -> Math.abs(value - 0.85f) < 0.001f), eq(1f));
+		verify(scaleIn).show(eq(first), eq(sprite), floatThat(value -> Math.abs(value - 0.85f) < 0.001f), eq(1f), anyLong());
+		verify(scaleIn).show(eq(second), eq(sprite), floatThat(value -> Math.abs(value - 0.85f) < 0.001f), eq(1f), anyLong());
 
 		scalingFadeIn.update(DURATION_NANOS);
 
@@ -505,7 +506,7 @@ public class InventoryFadeInTest
 		scalingFadeIn.update(DURATION_NANOS / 2);
 
 		verify(slot, never()).setOpacity(anyInt());
-		verify(scaleIn, never()).show(eq(slot), eq(sprite), anyFloat(), anyFloat());
+		verify(scaleIn, never()).show(eq(slot), eq(sprite), anyFloat(), anyFloat(), anyLong());
 	}
 
 	@Test
@@ -606,7 +607,7 @@ public class InventoryFadeInTest
 
 		assertEquals(255, opacities.get(side).get());
 		verify(scaleIn).sprite(side);
-		verify(scaleIn).show(eq(side), eq(sprite), floatThat(value -> Math.abs(value - 1f) < 0.001f), eq(1f));
+		verify(scaleIn).show(eq(side), eq(sprite), floatThat(value -> Math.abs(value - 1f) < 0.001f), eq(1f), anyLong());
 
 		scalingFadeIn.update(2 * MS + DURATION_NANOS);
 		assertEquals(0, opacities.get(side).get());
@@ -693,7 +694,7 @@ public class InventoryFadeInTest
 
 	private void verifyShownOnce(Widget widget, float scale)
 	{
-		verify(scaleIn).show(eq(widget), eq(sprite), floatThat(value -> Math.abs(value - scale) < 0.001f), eq(1f));
+		verify(scaleIn).show(eq(widget), eq(sprite), floatThat(value -> Math.abs(value - scale) < 0.001f), eq(1f), anyLong());
 	}
 
 	@Test
@@ -882,7 +883,7 @@ public class InventoryFadeInTest
 		assertEquals(255, opacities.get(side).get());
 
 		// The overlay's layer is not drawn by this interface layout, so the item must not stay invisible
-		when(scaleIn.isStalled(SLOT)).thenReturn(true);
+		when(scaleIn.isStalled(eq(SLOT), anyLong())).thenReturn(true);
 		scalingFadeIn.update(3 * MS);
 
 		assertEquals(0, opacities.get(side).get());
@@ -890,15 +891,15 @@ public class InventoryFadeInTest
 	}
 
 	@Test
-	public void eachUpdateStartsAFrameForTheOverlay()
+	public void overlayIsToldWhenEachFrameWasShown()
 	{
 		appearAndDrawScaled(0);
 
 		scalingFadeIn.update(MS);
 		scalingFadeIn.update(2 * MS);
 
-		verify(scaleIn).beginFrame(MS);
-		verify(scaleIn).beginFrame(2 * MS);
+		verify(scaleIn).show(eq(slot), eq(sprite), anyFloat(), anyFloat(), eq(MS));
+		verify(scaleIn).show(eq(slot), eq(sprite), anyFloat(), anyFloat(), eq(2 * MS));
 	}
 
 	@Test
