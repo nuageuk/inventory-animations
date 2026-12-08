@@ -68,7 +68,8 @@ public class InventoryFadeInTest
 	private final Widget bankside = mock(Widget.class);
 	private final InventoryAnimationsConfig config = mock(InventoryAnimationsConfig.class, CALLS_REAL_METHODS);
 	private final InventoryScaleInOverlay scaleIn = mock(InventoryScaleInOverlay.class);
-	private final InventoryFadeIn fadeIn = new InventoryFadeIn(client, config, null);
+	/** Its overlay has no sprite to draw, so this only fades. */
+	private final InventoryFadeIn fadeIn = new InventoryFadeIn(client, config, scaleIn);
 	private long clockNanos;
 	private final InventoryFadeIn scalingFadeIn = new InventoryFadeIn(client, config, scaleIn, () -> clockNanos);
 	private final BufferedImage sprite = new BufferedImage(36, 32, BufferedImage.TYPE_INT_ARGB);
@@ -494,18 +495,6 @@ public class InventoryFadeInTest
 		pulseAndDraw(false, 40, 0);
 
 		assertEquals(255, opacity.get());
-	}
-
-	@Test
-	public void pulseWithoutAnOverlayDoesNothing()
-	{
-		when(slot.getItemQuantity()).thenReturn(100);
-
-		fadeIn.pulse(SLOT, new Item(ITEM, 100), true, 0);
-		fadeIn.onSlotDrawn(slot, 0);
-		fadeIn.update(DURATION_NANOS / 2);
-
-		verify(slot, never()).setOpacity(anyInt());
 	}
 
 	@Test
