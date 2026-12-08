@@ -1,53 +1,133 @@
 # Inventory Animations
 
-Smooth animations for your inventory and equipment. The plugin is purely cosmetic: it never changes your inventory, clicks, menus or inputs, and nothing is sent to the game. Every effect can be switched off.
+<!--
+CAPTURE (logo): assets/inventory-animations-logo.png - the plugin icon, shown here at width 96, as in Bank Recall.
+Uncomment once the file exists:
+<img src="assets/inventory-animations-logo.png" alt="Inventory Animations logo" width="96">
+-->
 
-## Features
+Items in RuneScape snap in and out of existence. Inventory Animations gives your inventory and worn equipment smooth fades, scaling and pulses instead, and shows food and potions being eaten and drunk. It is purely cosmetic: it never changes your inventory, clicks, menus or inputs, and nothing is sent to the game.
 
-- **Items appearing** fade and scale in.
-- **Items leaving** fade and shrink out.
-- **Stack changes** pulse when a quantity grows or shrinks.
-- **Equipment** is animated in the same way when you wear, remove or replace an item, including ammunition quantities.
-- **Eating** shows food with bites taken out of it as it fades. Food that leaves something behind, such as a pie, fades into what remains.
-- **Drinking** fades a potion into its next dose, or into the empty container.
+<!--
+CAPTURE (hero): assets/demos/hero.gif - a short mixed clip: withdraw, equip, eat, drink. Uncomment once captured:
+![Inventory Animations in action](assets/demos/hero.gif)
+-->
 
-Animations work in the inventory, the Worn Equipment tab, the Equipment Stats screen, and the inventory and worn equipment beside the bank. The bank's own item grid is never animated.
+## Inventory
 
-## Configuration
+Items fade and scale in when they appear and fade and shrink out when they leave. Items that move or swap slots are not treated as appearing or leaving.
 
-| Setting | Effect |
+<!--
+CAPTURE (inventory): assets/demos/inventory-fade-scale.gif - picking up and dropping items with the default settings.
+| Items appearing | Items leaving |
+| :---: | :---: |
+| <img src="assets/demos/inventory-fade-in.gif" alt="Items fading and scaling in" width="300"> | <img src="assets/demos/inventory-fade-out.gif" alt="Items fading and shrinking out" width="300"> |
+-->
+
+### Stack pulses
+
+A stack briefly grows when its quantity increases and shrinks when it decreases.
+
+<!--
+CAPTURE (pulses): assets/demos/stack-pulses.gif - a stack of runes or coins gaining and losing quantity.
+![A stack pulsing as its quantity changes](assets/demos/stack-pulses.gif)
+-->
+
+## Banking
+
+The inventory beside the bank animates as you deposit and withdraw. The bank's own item grid is never animated. Turn this off with **Animate while banking**.
+
+<!--
+CAPTURE (bank): assets/demos/bank-side-animations.gif - withdrawing and depositing with the bank open.
+![The inventory beside the bank animating](assets/demos/bank-side-animations.gif)
+-->
+
+## Equipment
+
+Worn items animate when you equip, unequip or replace them, and stacks such as ammunition pulse as they change. Equipping from the inventory animates the inventory slot and the worn slot separately.
+
+<!--
+CAPTURE (equipment): assets/demos/equipment-worn-tab.gif - equipping, replacing and removing items in the Worn Equipment tab.
+CAPTURE (bank equipment): assets/demos/equipment-bank.gif - Deposit worn items with the bank's worn equipment showing.
+| Worn Equipment tab | Bank worn equipment |
+| :---: | :---: |
+| <img src="assets/demos/equipment-worn-tab.gif" alt="Equipping and removing items in the Worn Equipment tab" width="300"> | <img src="assets/demos/equipment-bank.gif" alt="Depositing worn items" width="300"> |
+-->
+
+Items that change within their own family while worn, such as a charge being used, crossfade to the new item instead of fading in as if newly equipped. Animations are drawn in the Worn Equipment tab, the bank's worn equipment and the Equipment Stats screen.
+
+## Eating and drinking
+
+### Eating
+
+Food that is eaten shows bites being taken out of it as it fades. Food that leaves something behind, such as a pie, fades into what remains.
+
+<!--
+CAPTURE (food): assets/demos/eating-bite.gif - eating a shark.
+CAPTURE (food): assets/demos/eating-partial.gif - eating a pie through both halves.
+| Eating a shark | Eating a pie |
+| :---: | :---: |
+| <img src="assets/demos/eating-bite.gif" alt="A shark being eaten" width="300"> | <img src="assets/demos/eating-partial.gif" alt="A pie being eaten in two halves" width="300"> |
+-->
+
+### Drinking
+
+A drunk potion fades into its next dose, and the last dose into the empty container.
+
+<!--
+CAPTURE (potion): assets/demos/drinking-potion-doses.gif - a four-dose potion drunk down to the vial.
+![A potion fading from one dose to the next](assets/demos/drinking-potion-doses.gif)
+-->
+
+### How eating and drinking are detected
+
+An item counts as eaten or drunk when you click **Eat** or **Drink** on it and that same slot then changes from that item. Dropping, banking, trading, equipping, decanting, combining and cooking use the ordinary animations instead, as does a click the game refuses or that you follow with another action on that item. Item names and food lists are not used.
+
+## Settings
+
+<!--
+CAPTURE (settings): assets/screenshots/settings.png - the plugin's settings panel in RuneLite, with the sections collapsed.
+<img src="assets/screenshots/settings.png" alt="The Inventory Animations settings panel" width="238">
+-->
+
+| Setting | Default | Description |
+| --- | --- | --- |
+| Animate equipment | On | Animates items being worn and removed |
+| Animate eating | On | Bitten-food effect and partly eaten food transitions |
+| Animate drinking | On | Dose-to-dose and empty-container transitions |
+| Animate while banking | On | Also animates the inventory and equipment while the bank is open |
+| Easing | Ease in-out cubic | The easing curve shared by every effect |
+
+Each effect has its own section with an on/off switch, a duration (50 to 600 ms, 150 ms by default) and an intensity:
+
+| Section | Intensity |
 | --- | --- |
-| Animate while banking | Also animates the inventory and equipment while the bank is open. |
-| Animate equipment | Animates items being worn and removed. |
-| Animate eating | Bitten-food effect and partly eaten food transitions. |
-| Animate drinking | Dose-to-dose and empty-container transitions. |
-| Fade in / Fade out | Enable, duration and starting visibility. |
-| Scale in / Scale out | Enable, duration and starting or ending size. |
-| Stack increase / decrease pulse | Enable, duration and size of the quantity pulses. |
-| Easing | The easing curve shared by every effect. |
+| Fade in | Starting visibility |
+| Fade out | Starting visibility |
+| Scale in | Starting size |
+| Scale out | Ending size |
+| Stack increase pulse | Peak size |
+| Stack decrease pulse | Lowest size |
 
-Defaults are 150 ms with ease-in-out cubic easing. Eating and drinking use the *Fade out* duration and visibility.
-
-## How eating and drinking are detected
-
-An item counts as eaten or drunk when you click *Eat* or *Drink* on it and that same slot then changes from that item. Dropping, banking, trading, equipping, decanting, combining and cooking use the ordinary animations instead, as does a click the game refuses. Item names and food lists are not used.
+Eating and drinking use the **Fade out** duration and starting visibility.
 
 ## Compatibility
 
-The effects are drawn by RuneLite's overlay system, and the plugin always returns to the game's own item display if an effect cannot be drawn or an item is being dragged. Plugins that restyle or hide inventory slots, such as Inventory ReTexture, may prevent those slots from animating.
+The effects are drawn by RuneLite's normal overlay system. The plugin never changes an item, only how it is drawn, and it returns to the game's own item display if an effect cannot be drawn or the item is being dragged.
+
+Plugins that hide or replace the item sprites in your inventory, such as Inventory ReTexture, can stop those items animating.
 
 ## Known limitations
 
 - The first bank withdrawal after opening the bank occasionally appears without its animation. The item is unaffected.
-- Only items with the *Eat* or *Drink* menu option get the eating and drinking effects.
+- Only items with the **Eat** or **Drink** menu option get the eating and drinking effects.
 - The bitten-food effect is a simple mask, not a picture of the real food being bitten.
+- The Equipment Stats screen depends on that interface's layout, so its worn items may not animate.
 
-## Building
+## Installation
 
-```
-./gradlew test
-```
+In RuneLite, open the Plugin Hub, search for **Inventory Animations** and install it.
 
-## Licence
+## License
 
 BSD 2-Clause. See [LICENSE](LICENSE).
