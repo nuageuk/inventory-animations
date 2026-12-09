@@ -120,7 +120,7 @@ Each effect has its own section with an on/off switch, a duration (50 to 600 ms,
 | Stack increase pulse | Peak size | 115% |
 | Stack decrease pulse | Lowest size | 85% |
 
-**Equipment**, **Eating** and **Drinking** have their own sections, each with an on/off switch, a duration (50 to 600 ms) and an easing curve (Ease in-out cubic by default). Equipment and Eating last 100 ms by default, and Drinking 400 ms:
+**Equipment**, **Eating** and **Drinking** have their own sections, each with an on/off switch, a duration and an easing curve (Ease in-out cubic by default). Equipment and Eating last 50 to 600 ms and 100 ms by default; Drinking lasts 50 to 1,800 ms and 400 ms by default:
 
 | Section | Controls |
 | --- | --- |

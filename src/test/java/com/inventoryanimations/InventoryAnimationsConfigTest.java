@@ -34,6 +34,7 @@ import java.util.Set;
 import net.runelite.client.config.ConfigItem;
 import net.runelite.client.config.ConfigSection;
 import net.runelite.client.config.Range;
+import net.runelite.client.config.Units;
 import org.junit.Test;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
@@ -152,12 +153,16 @@ public class InventoryAnimationsConfigTest
 		assertEquals(400, config.drinkingDuration());
 		assertEquals(Easing.EASE_IN_OUT_CUBIC, config.eatingEasing());
 		assertEquals(Easing.EASE_IN_OUT_CUBIC, config.drinkingEasing());
-		for (String name : new String[]{"eatingDuration", "drinkingDuration", "equipmentDuration"})
+		for (String name : new String[]{"eatingDuration", "equipmentDuration"})
 		{
 			final Range range = InventoryAnimationsConfig.class.getMethod(name).getAnnotation(Range.class);
-			assertEquals(50, range.min());
-			assertEquals(600, range.max());
+			assertEquals(name, 50, range.min());
+			assertEquals(name, 600, range.max());
 		}
+		// A potion can be drunk over as long as 1,800 ms, which is what some players' own pacing is
+		final Range drinking = InventoryAnimationsConfig.class.getMethod("drinkingDuration").getAnnotation(Range.class);
+		assertEquals(50, drinking.min());
+		assertEquals(1800, drinking.max());
 		assertEquals(InventoryAnimationsConfig.EATING_SECTION, InventoryAnimationsConfig.class.getMethod("animateFood").getAnnotation(ConfigItem.class).section());
 		assertEquals(InventoryAnimationsConfig.DRINKING_SECTION, InventoryAnimationsConfig.class.getMethod("animatePotions").getAnnotation(ConfigItem.class).section());
 	}
@@ -191,6 +196,39 @@ public class InventoryAnimationsConfigTest
 		for (String key : new String[]{"animateEquipment", "animateFood", "animatePotions", "drinkingStyle", "animateWhileBanking", "easing", "fadeIn", "fadeOut", "scaleIn", "scaleOut", "pulseUp", "pulseDown"})
 		{
 			assertTrue(key, keys.contains(key));
+		}
+	}
+
+	@Test
+	public void onlyTheDrinkingDurationHasTheLongerRange() throws Exception
+	{
+		int durations = 0;
+		for (Method method : InventoryAnimationsConfig.class.getDeclaredMethods())
+		{
+			final Units units = method.getAnnotation(Units.class);
+			final Range range = method.getAnnotation(Range.class);
+			if (units == null || !Units.MILLISECONDS.equals(units.value()) || range == null)
+			{
+				continue;
+			}
+			durations++;
+			assertEquals(method.getName(), 50, range.min());
+			assertEquals(method.getName(), method.getName().equals("drinkingDuration") ? 1800 : 600, range.max());
+		}
+		// The three of eating, drinking and equipment and the six of fade, scale and pulse
+		assertEquals(9, durations);
+	}
+
+	@Test
+	public void theDrinkingDurationKeepsItsDefaultAndEverySavedValueOfBeforeStaysInRange() throws Exception
+	{
+		final Range range = InventoryAnimationsConfig.class.getMethod("drinkingDuration").getAnnotation(Range.class);
+
+		assertEquals(400, config.drinkingDuration());
+		// Values stored under the earlier range, from its minimum to its maximum, are all still allowed
+		for (int saved : new int[]{50, 100, 400, 599, 600})
+		{
+			assertTrue(saved >= range.min() && saved <= range.max());
 		}
 	}
 }

@@ -425,7 +425,7 @@ public interface InventoryAnimationsConfig extends Config
 		return DrinkingStyle.DRAIN;
 	}
 
-	@Range(min = 50, max = 600)
+	@Range(min = 50, max = 1800)
 	@Units(Units.MILLISECONDS)
 	@ConfigItem(
 		keyName = "drinkingDuration",
