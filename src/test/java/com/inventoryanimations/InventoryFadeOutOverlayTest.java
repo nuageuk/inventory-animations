@@ -521,4 +521,66 @@ public class InventoryFadeOutOverlayTest
 		when(items.isHidden()).thenReturn(false);
 		assertEquals(0, canvasAt(T0 + MS).getRGB(58, 76));
 	}
+
+	// A profile that was edited by hand or imported can hold a visibility the settings panel would not allow
+
+	private float firstAlphaWithVisibility(int visibility)
+	{
+		doReturn(visibility).when(config).fadeOutVisibility();
+		doReturn(false).when(config).scaleOut();
+		overlay.add(SLOT, SHARK, T0);
+		overlay.render(graphics, T0);
+		return alphaAt(0);
+	}
+
+	@Test
+	public void aStartingVisibilityAbove100DrawsAtFullAlpha()
+	{
+		assertEquals(1f, firstAlphaWithVisibility(150), 0.001f);
+	}
+
+	@Test
+	public void anExtremeStartingVisibilityDrawsWithoutFailingAndStaysInRange()
+	{
+		doReturn(false).when(config).scaleOut();
+		int draw = 0;
+		for (int visibility : new int[]{Integer.MAX_VALUE, 1000, 101, -1, -1000, Integer.MIN_VALUE})
+		{
+			doReturn(visibility).when(config).fadeOutVisibility();
+			overlay.add(SLOT, SHARK, T0);
+			overlay.render(graphics, T0);
+
+			final float alpha = alphaAt(draw++);
+			assertTrue("visibility " + visibility + " drew with alpha " + alpha, alpha >= 0f && alpha <= 1f);
+		}
+	}
+
+	@Test
+	public void aNegativeStartingVisibilityDrawsFullyTransparent()
+	{
+		assertEquals(0f, firstAlphaWithVisibility(-50), 0.001f);
+	}
+
+	@Test
+	public void aStartingVisibilityInRangeIsNotChanged()
+	{
+		assertEquals(0.37f, firstAlphaWithVisibility(37), 0.001f);
+	}
+
+	// The clock may return any value, zero included, and that is not "not started"
+
+	@Test
+	public void aGhostThatStartsWhenTheClockReadsZeroStillRunsItsFullCourse()
+	{
+		doReturn(false).when(config).scaleOut();
+		doReturn(100).when(config).fadeOutDuration();
+		overlay.add(SLOT, SHARK, 0);
+
+		overlay.render(graphics, 0);
+		overlay.render(graphics, 40 * MS);
+		overlay.render(graphics, 400 * MS);
+
+		verifyDrawn(2);
+		assertEquals("it has faded by the time it was drawn the second time, not started again", 0.6f, alphaAt(1), 0.001f);
+	}
 }

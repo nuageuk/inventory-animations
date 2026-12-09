@@ -160,7 +160,8 @@ final class InventorySlots
 			return items == null ? null : items.getChild(key);
 		}
 
-		final int[] layers = EQUIPMENT_LAYERS[key - EQUIPMENT_KEY];
+		final int slotIndex = key - EQUIPMENT_KEY;
+		final int[] layers = slotIndex < EQUIPMENT_LAYERS.length ? EQUIPMENT_LAYERS[slotIndex] : null;
 		if (layers == null)
 		{
 			return null;

@@ -773,4 +773,25 @@ public class AnimationLifecycleTest
 		frame(20);
 		assertEquals("the sword was equipped after start-up, which animates", 255, weapon.opacity.get());
 	}
+
+	@Test
+	public void aWornContainerWithMoreSlotsThanTheClientHasTodayDoesNotBreakTheFrames() throws Exception
+	{
+		// A later client could report more worn slots than there are interfaces for; those have no icon to animate
+		final Item[] before = new Item[16];
+		java.util.Arrays.fill(before, new Item(EMPTY_ID, 0));
+		change(InventoryID.WORN, before);
+		final Item[] after = before.clone();
+		after[14] = new Item(SWORD, 1);
+		after[15] = new Item(OTHER_SWORD, 1);
+		change(InventoryID.WORN, after);
+
+		// None of this throws, and the slots that do exist are untouched
+		frame(20);
+		frame(60);
+		assertEquals(0, frame(1000).getRGB(WEAPON_BOUNDS.x + 18, WEAPON_BOUNDS.y + 16));
+		assertEquals(0, weapon.opacity.get());
+		assertEquals(0, sword.opacity.get());
+		assertEquals(0, pie.opacity.get());
+	}
 }

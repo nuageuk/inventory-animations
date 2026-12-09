@@ -140,7 +140,8 @@ class InventoryFadeIn
 		cancel(slot);
 		fades.put(slot, new Fade(slot, itemId, ANY_QUANTITY, now,
 			fade ? TimeUnit.MILLISECONDS.toNanos(config.fadeInDuration()) : 0,
-			255 * (100 - config.fadeInVisibility()) / 100,
+			// A profile edited by hand can hold what the settings panel would not allow
+			255 * (100 - Math.max(0, Math.min(100, config.fadeInVisibility()))) / 100,
 			scale ? TimeUnit.MILLISECONDS.toNanos(config.scaleInDuration()) : 0,
 			config.scaleInStart() / 100f, false, config.easing()));
 	}

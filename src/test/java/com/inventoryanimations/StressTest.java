@@ -119,7 +119,7 @@ public class StressTest
 	}
 
 	@Test
-	public void idleFramesLookUpNothingAndAllocateNothingToKeep()
+	public void idleFramesTouchNeitherTheClientNorTheGraphics()
 	{
 		final Client client = mock(Client.class);
 		final ItemSprites sprites = mock(ItemSprites.class);

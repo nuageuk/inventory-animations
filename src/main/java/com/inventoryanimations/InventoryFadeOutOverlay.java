@@ -50,6 +50,9 @@ import net.runelite.client.ui.overlay.OverlayPosition;
  */
 class InventoryFadeOutOverlay extends Overlay
 {
+	/** Marks a ghost that has not been drawn yet. A real start may be any value, including zero, which the clock can return. */
+	private static final long NOT_STARTED = Long.MIN_VALUE;
+
 	private static class Ghost
 	{
 		private final Item item;
@@ -68,7 +71,7 @@ class InventoryFadeOutOverlay extends Overlay
 		private final Easing easing;
 		/** How long the ghost lasts, which is as long as its longest effect. */
 		private final long duration;
-		private long start;
+		private long start = NOT_STARTED;
 
 		private Ghost(Item item, long registered, long fadeDuration, float startAlpha, long scaleDuration, float endScale, Easing easing)
 		{
@@ -110,7 +113,8 @@ class InventoryFadeOutOverlay extends Overlay
 
 		ghosts.put(slot, new Ghost(item, now,
 			fade ? TimeUnit.MILLISECONDS.toNanos(config.fadeOutDuration()) : 0,
-			config.fadeOutVisibility() / 100f,
+			// A profile edited by hand can hold what the settings panel would not allow
+			Math.max(0, Math.min(100, config.fadeOutVisibility())) / 100f,
 			scale ? TimeUnit.MILLISECONDS.toNanos(config.scaleOutDuration()) : 0,
 			config.scaleOutEnd() / 100f, config.easing()));
 	}
@@ -159,7 +163,7 @@ class InventoryFadeOutOverlay extends Overlay
 				continue;
 			}
 
-			if (ghost.start == 0)
+			if (ghost.start == NOT_STARTED)
 			{
 				ghost.start = now;
 			}
@@ -169,7 +173,7 @@ class InventoryFadeOutOverlay extends Overlay
 
 	private static boolean isLive(Ghost ghost, Widget slot, long now)
 	{
-		if (ghost.start == 0)
+		if (ghost.start == NOT_STARTED)
 		{
 			return now - ghost.registered <= InventorySlots.REDRAW_TIMEOUT_NANOS;
 		}

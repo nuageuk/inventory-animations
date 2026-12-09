@@ -26,6 +26,8 @@
 package com.inventoryanimations;
 
 import java.awt.image.BufferedImage;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -37,6 +39,7 @@ import org.junit.Before;
 import org.mockito.ArgumentCaptor;
 import org.junit.Test;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -45,6 +48,7 @@ import static org.mockito.ArgumentMatchers.anyFloat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.floatThat;
 import static org.mockito.Mockito.CALLS_REAL_METHODS;
+import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.never;
@@ -1752,5 +1756,110 @@ public class InventoryFadeInTest
 		assertEquals(255, opacity.get());
 		scalingFadeIn.update(200 * MS);
 		assertEquals(0, opacity.get());
+	}
+
+	// A profile that was edited by hand or imported can hold a visibility the settings panel would not allow
+
+	/** The opacity the slot has just after the fade begins, and as it is stepped through, for a fade that only fades. */
+	private List<Integer> opacitiesWithVisibility(int visibility)
+	{
+		doReturn(visibility).when(config).fadeInVisibility();
+		opacity.set(0);
+		final InventoryFadeIn own = new InventoryFadeIn(client, config, scaleIn);
+		final List<Integer> seen = new ArrayList<>();
+		own.expect(SLOT, ITEM, 0);
+		own.onSlotDrawn(slot, 0);
+		seen.add(opacity.get());
+		for (int step = 1; step <= 4; step++)
+		{
+			own.update(step * DURATION_NANOS / 4);
+			seen.add(opacity.get());
+		}
+		return seen;
+	}
+
+	@Test
+	public void aStartingVisibilityAbove100FadesLikeOneOf100()
+	{
+		final List<Integer> expected = opacitiesWithVisibility(100);
+
+		assertEquals(expected, opacitiesWithVisibility(101));
+		assertEquals(expected, opacitiesWithVisibility(150));
+		assertEquals(expected, opacitiesWithVisibility(Integer.MAX_VALUE));
+	}
+
+	@Test
+	public void aNegativeStartingVisibilityFadesLikeOneOfZero()
+	{
+		final List<Integer> expected = opacitiesWithVisibility(0);
+		assertEquals("a visibility of zero starts fully transparent", START_OPACITY, (int) expected.get(0));
+
+		assertEquals(expected, opacitiesWithVisibility(-1));
+		assertEquals(expected, opacitiesWithVisibility(-50));
+		assertEquals(expected, opacitiesWithVisibility(Integer.MIN_VALUE));
+	}
+
+	@Test
+	public void aStartingVisibilityInRangeIsNotChanged()
+	{
+		final int quarter = opacitiesWithVisibility(25).get(0);
+		final int half = opacitiesWithVisibility(50).get(0);
+
+		// 255 * (100 - visibility) / 100, as before
+		assertEquals(255 * 75 / 100, quarter);
+		assertEquals(255 * 50 / 100, half);
+		assertNotEquals(quarter, half);
+	}
+
+	@Test
+	public void nativeOpacityStaysWithinItsRangeWhateverTheStartingVisibility()
+	{
+		for (int visibility : new int[]{Integer.MIN_VALUE, -1000, -1, 0, 50, 100, 101, 1000, Integer.MAX_VALUE})
+		{
+			for (int opacityValue : opacitiesWithVisibility(visibility))
+			{
+				assertTrue("visibility " + visibility + " wrote opacity " + opacityValue, opacityValue >= 0 && opacityValue <= 255);
+			}
+		}
+	}
+
+	/** The alphas the overlay is asked to draw while the fade runs with a sprite, as the first of them and as the lowest and highest. */
+	private List<Float> alphasWithVisibility(int visibility)
+	{
+		doReturn(visibility).when(config).fadeInVisibility();
+		clearInvocations(scaleIn);
+		when(scaleIn.sprite(slot)).thenReturn(sprite);
+		clockNanos = 0;
+		final InventoryFadeIn own = new InventoryFadeIn(client, config, scaleIn, () -> clockNanos);
+		own.expect(SLOT, ITEM, 0);
+		own.onSlotDrawn(slot, 0);
+		for (int step = 1; step <= 4; step++)
+		{
+			own.update(step * DURATION_NANOS / 4);
+		}
+		final ArgumentCaptor<Float> alphas = ArgumentCaptor.forClass(Float.class);
+		verify(scaleIn, org.mockito.Mockito.atLeastOnce()).show(eq(SLOT), eq(slot), eq(sprite), anyFloat(), alphas.capture(), anyLong());
+		return new ArrayList<>(alphas.getAllValues());
+	}
+
+	@Test
+	public void theOverlayIsNeverAskedForAnAlphaOutsideZeroToOne()
+	{
+		for (int visibility : new int[]{Integer.MIN_VALUE, -1000, -1, 0, 50, 100, 101, 1000, Integer.MAX_VALUE})
+		{
+			for (float alpha : alphasWithVisibility(visibility))
+			{
+				assertTrue("visibility " + visibility + " asked for alpha " + alpha, alpha >= 0f && alpha <= 1f);
+			}
+		}
+	}
+
+	@Test
+	public void theOverlayStartsAtTheAlphaOfTheNearestValidVisibility()
+	{
+		assertEquals(1f, alphasWithVisibility(150).get(0), 0.001f);
+		assertEquals(0f, alphasWithVisibility(-50).get(0), 0.001f);
+		// Unchanged inside the range
+		assertEquals(0.25f, alphasWithVisibility(25).get(0), 0.01f);
 	}
 }
