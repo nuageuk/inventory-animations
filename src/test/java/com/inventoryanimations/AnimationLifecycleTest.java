@@ -46,7 +46,6 @@ import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.gameval.InventoryID;
 import net.runelite.api.widgets.Widget;
 import net.runelite.client.callback.ClientThread;
-import net.runelite.client.game.ItemManager;
 import net.runelite.client.ui.overlay.OverlayManager;
 import net.runelite.client.util.AsyncBufferedImage;
 import org.junit.Before;
@@ -54,7 +53,6 @@ import org.junit.Test;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotEquals;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.CALLS_REAL_METHODS;
 import static org.mockito.Mockito.doAnswer;
@@ -107,10 +105,10 @@ public class AnimationLifecycleTest
 
 	private final Client client = mock(Client.class);
 	private final ClientThread clientThread = mock(ClientThread.class);
-	private final ItemManager itemManager = mock(ItemManager.class);
+	private final ItemSprites sprites = mock(ItemSprites.class);
 	private final InventoryAnimationsConfig config = mock(InventoryAnimationsConfig.class, CALLS_REAL_METHODS);
-	private final InventoryFadeOutOverlay fadeOut = new InventoryFadeOutOverlay(client, itemManager, config);
-	private final InventoryScaleInOverlay scaleIn = new InventoryScaleInOverlay(client, itemManager);
+	private final InventoryFadeOutOverlay fadeOut = new InventoryFadeOutOverlay(client, sprites, config);
+	private final InventoryScaleInOverlay scaleIn = new InventoryScaleInOverlay(client, sprites);
 	private final InventoryAnimationsPlugin plugin = new InventoryAnimationsPlugin();
 	private final Widget items = mock(Widget.class);
 	private final Map<Integer, FakeSlot> inventory = new HashMap<>();
@@ -149,7 +147,7 @@ public class AnimationLifecycleTest
 				image.setRGB(x, y, RED);
 			}
 		}
-		when(itemManager.getImage(anyInt(), anyInt(), anyBoolean())).thenReturn(image);
+		when(sprites.create(anyInt(), anyInt())).thenReturn(image);
 
 		when(client.getWidget(InterfaceID.Inventory.ITEMS)).thenReturn(items);
 		sword = inventorySlot(SWORD_SLOT, SWORD_SLOT_BOUNDS, SWORD);

@@ -37,7 +37,6 @@ import javax.inject.Inject;
 import net.runelite.api.Client;
 import net.runelite.api.Item;
 import net.runelite.api.widgets.Widget;
-import net.runelite.client.game.ItemManager;
 import net.runelite.client.ui.overlay.Overlay;
 import net.runelite.client.ui.overlay.OverlayLayer;
 import net.runelite.client.ui.overlay.OverlayPosition;
@@ -55,6 +54,9 @@ class InventoryFadeOutOverlay extends Overlay
 	{
 		private final Item item;
 		private final long registered;
+		/** The sprite, built the first time the ghost is drawn and kept until it ends, or null if the client could not build one. */
+		private BufferedImage image;
+		private boolean imageBuilt;
 		/**
 		 * Settings are fixed when the ghost is registered, so changing them never disturbs a running animation.
 		 * A duration of zero means that effect is off.
@@ -82,15 +84,15 @@ class InventoryFadeOutOverlay extends Overlay
 	}
 
 	private final Client client;
-	private final ItemManager itemManager;
+	private final ItemSprites sprites;
 	private final InventoryAnimationsConfig config;
 	private final Map<Integer, Ghost> ghosts = new HashMap<>();
 
 	@Inject
-	InventoryFadeOutOverlay(Client client, ItemManager itemManager, InventoryAnimationsConfig config)
+	InventoryFadeOutOverlay(Client client, ItemSprites sprites, InventoryAnimationsConfig config)
 	{
 		this.client = client;
-		this.itemManager = itemManager;
+		this.sprites = sprites;
 		this.config = config;
 		setPosition(OverlayPosition.DYNAMIC);
 		setLayer(OverlayLayer.ABOVE_WIDGETS);
@@ -180,7 +182,15 @@ class InventoryFadeOutOverlay extends Overlay
 	{
 		final float alpha = ghost.fadeDuration == 0 ? 1f : ghost.startAlpha * (1f - ghost.easing.apply(elapsed / (float) ghost.fadeDuration));
 		final float scale = ghost.scaleDuration == 0 ? 1f : 1f - (1f - ghost.endScale) * ghost.easing.apply(elapsed / (float) ghost.scaleDuration);
-		final BufferedImage image = itemManager.getImage(ghost.item.getId(), ghost.item.getQuantity(), ghost.item.getQuantity() > 1);
-		SlotSprite.draw(graphics, image, bounds, scale, alpha);
+		if (!ghost.imageBuilt)
+		{
+			ghost.imageBuilt = true;
+			ghost.image = sprites.create(ghost.item.getId(), ghost.item.getQuantity());
+		}
+		// Without a sprite there is nothing to draw, and the ghost simply ends on time
+		if (ghost.image != null)
+		{
+			SlotSprite.draw(graphics, ghost.image, bounds, scale, alpha);
+		}
 	}
 }

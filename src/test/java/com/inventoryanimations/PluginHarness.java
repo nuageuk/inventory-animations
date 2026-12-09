@@ -46,14 +46,12 @@ import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.gameval.InventoryID;
 import net.runelite.api.widgets.Widget;
 import net.runelite.client.callback.ClientThread;
-import net.runelite.client.game.ItemManager;
 import net.runelite.client.ui.overlay.OverlayManager;
 import net.runelite.client.util.AsyncBufferedImage;
 import org.junit.Before;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.CALLS_REAL_METHODS;
 import static org.mockito.Mockito.doAnswer;
@@ -151,10 +149,10 @@ abstract class PluginHarness
 
 	final Client client = mock(Client.class);
 	final ClientThread clientThread = mock(ClientThread.class);
-	final ItemManager itemManager = mock(ItemManager.class);
+	final ItemSprites sprites = mock(ItemSprites.class);
 	final InventoryAnimationsConfig config = mock(InventoryAnimationsConfig.class, CALLS_REAL_METHODS);
-	final InventoryFadeOutOverlay fadeOut = new InventoryFadeOutOverlay(client, itemManager, config);
-	final InventoryScaleInOverlay scaleIn = new InventoryScaleInOverlay(client, itemManager);
+	final InventoryFadeOutOverlay fadeOut = new InventoryFadeOutOverlay(client, sprites, config);
+	final InventoryScaleInOverlay scaleIn = new InventoryScaleInOverlay(client, sprites);
 	final InventoryAnimationsPlugin plugin = new InventoryAnimationsPlugin();
 	final Widget items = mock(Widget.class);
 	final FakeSlot[] slots = new FakeSlot[8];
@@ -221,7 +219,7 @@ abstract class PluginHarness
 			((Runnable) invocation.getArgument(0)).run();
 			return null;
 		}).when(clientThread).invoke(any(Runnable.class));
-		when(itemManager.getImage(anyInt(), anyInt(), anyBoolean())).thenAnswer(invocation -> sprite(invocation.getArgument(0)));
+		when(sprites.create(anyInt(), anyInt())).thenAnswer(invocation -> sprite(invocation.getArgument(0)));
 		when(client.getTickCount()).thenAnswer(invocation -> tick);
 		when(client.getWidget(InterfaceID.Inventory.ITEMS)).thenReturn(items);
 		for (int i = 0; i < slots.length; i++)

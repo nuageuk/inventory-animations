@@ -35,11 +35,9 @@ import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.widgets.Widget;
 import net.runelite.client.callback.ClientThread;
 import net.runelite.client.util.AsyncBufferedImage;
-import net.runelite.client.game.ItemManager;
 import org.junit.Test;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
-import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.CALLS_REAL_METHODS;
 import static org.mockito.Mockito.mock;
@@ -74,12 +72,12 @@ public class StressTest
 	public void everyGhostOfAFullInventoryExpiresAndNothingIsRetained()
 	{
 		final Client client = mock(Client.class);
-		final ItemManager itemManager = mock(ItemManager.class);
+		final ItemSprites sprites = mock(ItemSprites.class);
 		final Widget items = mock(Widget.class);
 		final InventoryAnimationsConfig config = mock(InventoryAnimationsConfig.class, CALLS_REAL_METHODS);
-		final InventoryFadeOutOverlay overlay = new InventoryFadeOutOverlay(client, itemManager, config);
+		final InventoryFadeOutOverlay overlay = new InventoryFadeOutOverlay(client, sprites, config);
 		when(client.getWidget(InterfaceID.Inventory.ITEMS)).thenReturn(items);
-		when(itemManager.getImage(anyInt(), anyInt(), anyBoolean())).thenReturn(new AsyncBufferedImage(mock(ClientThread.class), 36, 32, BufferedImage.TYPE_INT_ARGB));
+		when(sprites.create(anyInt(), anyInt())).thenReturn(new AsyncBufferedImage(mock(ClientThread.class), 36, 32, BufferedImage.TYPE_INT_ARGB));
 		for (int slot = 0; slot < 28; slot++)
 		{
 			final Widget widget = mock(Widget.class);
@@ -124,11 +122,11 @@ public class StressTest
 	public void idleFramesLookUpNothingAndAllocateNothingToKeep()
 	{
 		final Client client = mock(Client.class);
-		final ItemManager itemManager = mock(ItemManager.class);
+		final ItemSprites sprites = mock(ItemSprites.class);
 		final InventoryAnimationsConfig config = mock(InventoryAnimationsConfig.class, CALLS_REAL_METHODS);
-		final InventoryScaleInOverlay scaleIn = new InventoryScaleInOverlay(client, itemManager);
+		final InventoryScaleInOverlay scaleIn = new InventoryScaleInOverlay(client, sprites);
 		final InventoryFadeIn fadeIn = new InventoryFadeIn(client, config, scaleIn);
-		final InventoryFadeOutOverlay fadeOut = new InventoryFadeOutOverlay(client, itemManager, config);
+		final InventoryFadeOutOverlay fadeOut = new InventoryFadeOutOverlay(client, sprites, config);
 		final Graphics2D graphics = mock(Graphics2D.class);
 
 		final long started = System.nanoTime();

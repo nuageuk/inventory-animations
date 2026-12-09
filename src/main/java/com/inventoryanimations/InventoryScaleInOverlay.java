@@ -33,7 +33,6 @@ import java.util.Map;
 import javax.inject.Inject;
 import net.runelite.api.Client;
 import net.runelite.api.widgets.Widget;
-import net.runelite.client.game.ItemManager;
 import net.runelite.client.ui.overlay.Overlay;
 import net.runelite.client.ui.overlay.OverlayLayer;
 import net.runelite.client.ui.overlay.OverlayPosition;
@@ -77,14 +76,14 @@ class InventoryScaleInOverlay extends Overlay
 	static final int STALL_FRAMES = 3;
 
 	private final Client client;
-	private final ItemManager itemManager;
+	private final ItemSprites sprites;
 	private final Map<Integer, Scaled> scaled = new HashMap<>();
 
 	@Inject
-	InventoryScaleInOverlay(Client client, ItemManager itemManager)
+	InventoryScaleInOverlay(Client client, ItemSprites sprites)
 	{
 		this.client = client;
-		this.itemManager = itemManager;
+		this.sprites = sprites;
 		setPosition(OverlayPosition.DYNAMIC);
 		setLayer(OverlayLayer.ABOVE_WIDGETS);
 	}
@@ -95,10 +94,15 @@ class InventoryScaleInOverlay extends Overlay
 		return sprite(slot.getItemId(), slot.getItemQuantity());
 	}
 
-	/** Returns the sprite for the item, or null if it has not been drawn yet. */
+	/** Returns the sprite for the item, or null if the client has none or it is blank, in which case the native item is left to show. */
 	BufferedImage sprite(int itemId, int quantity)
 	{
-		final BufferedImage image = itemManager.getImage(itemId, quantity, quantity > 1);
+		final BufferedImage image = sprites.create(itemId, quantity);
+		if (image == null)
+		{
+			return null;
+		}
+
 		for (int y = 0; y < image.getHeight(); y++)
 		{
 			for (int x = 0; x < image.getWidth(); x++)
