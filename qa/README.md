@@ -5,23 +5,41 @@ This branch is the release candidate (`main`) plus tooling that is not part of t
 
 ## Mutation check
 
-`qa/mutation-check.sh` breaks each production safeguard in turn, runs the test suite, and reports whether any test failed.
-A mutant that survives means a safeguard has no test that depends on it. It restores the sources afterwards and needs a clean `src/main`.
+`qa/mutation_check.py` breaks each production safeguard in turn and checks that the test suite notices. `qa/mutation-check.sh` runs it, as before.
 
 ```
-bash qa/mutation-check.sh
+python qa/mutation_check.py            # control run, then every mutant (about an hour); writes qa/mutation-results.txt
+python qa/mutation_check.py --list     # the mutants and the duplicates
+python qa/mutation_check.py --check    # only apply and compile each mutant (a few minutes)
+python qa/mutation_check.py --only X01,D12
+python qa/mutation_check.py --mutants qa/selftest_mutants.py   # checks the tool itself
 ```
 
-Each line prints `killed` (a test failed, which is wanted) or `SURVIVED`.
-The mutants cover restoration (opacity guard, parent change, interface hidden, end of animation, shutdown), cancellation (new item, other clicks,
-drag, stall by time and by frames), and the shared interpolation (easing, premultiplied alpha, drain threshold and style).
-Add a mutant here whenever a safeguard is added to `src/main`.
+Each mutant is applied, compiled, and only then tested. It is reported as `killed` (compiled, and a test failed an assertion), `SURVIVED` (every test passed),
+`COMPILE FAILURE`, `NOT APPLIED` (its text is no longer in the source: update it) or `NOT CLASSIFIED` (a build problem). Only `killed` counts as a kill.
+It needs a clean `src/main`, runs the unmodified code first, restores each source from a copy held in memory, compares hashes, and reports at the end whether
+every source is byte-identical to how it started.
+
+The mutants are in `qa/mutants.py`:
+
+| Ids | Covers |
+| --- | --- |
+| Q01-Q37 | the original safeguards: restoration, cancellation, interpolation and drain, movement and ghost placement, side and worn-equipment interfaces, trading |
+| X01-X26 | lifecycle and event wiring (before render, widget closed, log-out, start-up seeding, shutdown), overlay layers, stall and timeouts, sprite drawing |
+| P01-P12 | the sprite provider: the native shadow colour, outline, stack number, noted flag, zoom, and what happens without a sprite |
+| D01-D14 | the clamped visibility settings, the equipment slot bounds check and the ghost start marker |
+| R01-R12 | the drinking duration range and default, both drinking styles and cancellation |
+
+X24, R10 and R11 are duplicates of Q03, Q17 and Q18 and are not run. Add a mutant whenever a safeguard is added to `src/main`; ids are not reused.
 
 ## Stress and timing
 
 `StressTest` prints timings for a full inventory of ghosts and for idle frames. Run it with
 `./gradlew test --tests com.inventoryanimations.StressTest -i`. The numbers come from a headless software canvas and
 say nothing about client frame rate. The first lines it prints include JIT warm-up, so repeat the run before reading them.
+
+A separate seeded long-session harness, kept outside the repository, drives the real plugin classes over a fake client with a virtual clock
+(a copy of `src/main` with the six `System.nanoTime` reads redirected). Its results are recorded under the final automated QA below.
 
 ## Manual checks: several things consumed in one tick
 
@@ -56,11 +74,10 @@ Cannot be established from container snapshots, so the tracker stays conservativ
 - A crafted item that equals an item another slot loses in the same update is taken to be that item moving.
 - Two refused clicks followed by a swap of those two items is reported as a swap, not as eating.
 
-Interfaces that show the player's inventory beside another panel use the same inventory script (6011) as the bank's. Only the bank's and the Equipment Stats inventory are handled.
-The RuneLite API names, among others, these side inventories: `Shopside.ITEMS`, `BankDepositbox.INVENTORY`, `GeOffersSide.ITEMS`, `GePricecheckerSide.ITEMS`, `DeathCofferSide.ITEMS`,
-`PartydropSide.ITEMS`, `ItemsetsSide.ITEMS` and `Tradeside.SIDE_LAYER`. Which of them draw the real inventory with that script is not in the API sources and has not been checked in the client,
-so none is supported. The looting bag (`Bankside.LOOTINGBAG_ITEMS`, `WildernessLootingbag.ITEMS`), shop stock (`Shopmain.ITEMS`) and trade offers (`Trademain.CONTAINER`) are not the player's inventory and must never be animated.
-While one of these interfaces replaces the inventory tab, pending animations are dropped rather than drawn.
+Interfaces that show the player's inventory beside another panel are handled where their widgets were captured: the bank (inventory and worn equipment views),
+the deposit box, a shop, Grand Exchange offers, the price checker, death's coffer and the Equipment Stats screen (`InventorySlots.SIDE_INVENTORIES`).
+Item sets and the party chest (`ItemsetsSide.ITEMS`, `PartydropSide.ITEMS`) are not supported, and nothing animates in the inventory during a trade.
+The looting bag (`Bankside.LOOTINGBAG_ITEMS`, `WildernessLootingbag.ITEMS`), shop stock (`Shopmain.ITEMS`) and trade offers (`Trademain.CONTAINER`) are not the player's inventory and must never be animated.
 
 ## Manual checks: interfaces, compatibility and lifecycle
 
@@ -152,6 +169,14 @@ Accepted, with the production build of `main` at the time (the worn-equipment fi
 
 Not supported: item sets and the party chest (widgets not captured).
 
+Accepted on 2026-12-09, after the sprite change (`369509f`):
+
+- The production build of that change, by eye: the extra outline around animated items is gone and the animations look right.
+- Measured on a diagnostic build making the same sprite call (GPU plugin on, stretched mode): pixel-identical to the native slot in all 16 slots probed
+  (inventory and worn), including one stack shown as `260k`. Yellow and green stack numbers and noted items were not probed.
+
+The defensive fixes and the longer drinking duration came after that session; see the final manual acceptance below.
+
 ## Compatibility with other plugins
 
 Tried alongside this plugin in the live client:
@@ -175,6 +200,8 @@ Source review of the last two, at the revisions the Plugin Hub pins (Consumable 
 
 ## Release preparation pass (2026-12-09)
 
+Superseded by the final automated QA below; the counts here are those of `978a7f8`.
+
 Automated, run on this branch after merging `main` (`src` identical to `main`):
 
 - Clean build (`./gradlew clean build --offline`): 341 tests, none failing.
@@ -192,3 +219,41 @@ Audit findings left as they are:
 Defaults are written into a profile the first time a plugin loads (`ConfigManager.setDefaultConfiguration` with `override` false), and a saved value is never overwritten. A profile that has already run the plugin keeps 150 ms until its settings are reset, and a new profile gets 100 ms.
 
 Previously accepted by hand (see the record above): all interfaces, the ghost correction, combo consumption, rapid equipment switching, and the compatibility results. Not checked by hand since the defaults changed: how the 100 ms and 400 ms defaults look and feel in the live client. Item sets and the party chest remain unsupported.
+
+## Final automated QA (2026-12-09)
+
+Run for `main` at `cd25eb4`, merged into this branch (`79d0a2e`); `src` is identical on both. RuneLite client resolved to 1.13.9 (`build.gradle` asks for `latest.release`).
+
+- Regression suite, clean build, unmodified code: 403 tests in 21 classes, 0 failures, 0 errors, 0 skipped.
+- Mutation run: **incomplete**. It was stopped on purpose after 46 of the 98 unique mutants (Q01-Q37, X01-X09). All 46 were killed; X10 was interrupted and 51 were not run.
+  `qa/mutation-results.txt` holds the output. All 98 had been confirmed to apply and compile.
+- What is known about the 52 without a result in that run, from targeted runs earlier in development (not a substitute for the consolidated run):
+  - D01-D14, R01-R09 and R12 were killed by failing tests, with compile failures reported separately.
+  - X10-X23, X25, X26 and the changes of P01 and P09-P11 were reported killed by runs that did not separate compile failures from test failures, some of them on older code.
+  - P02-P08 and P12 have never been run against the tests.
+
+Seeded stability harness against the final production classes (settle time 3.2 s of virtual time):
+
+| Settings | Operations | Handler exceptions | Left over after settling |
+| --- | --- | --- | --- |
+| Within range, durations 50 to 1,800 ms | 5 seeds x 200,000 | 0 | none |
+| Out-of-range visibility | 2 seeds x 100,000 | 0 | none |
+| Out-of-range scales | 2 seeds x 100,000 | 0 | none |
+| Out-of-range durations up to 3,000 ms | 2 seeds x 100,000 | 0 | none |
+| Out-of-range durations up to 2,147,483,647 ms | 2 seeds x 100,000 | 0 | animations still running, as they outlast the settle time |
+
+Heap after garbage collection stayed level in the valid-settings run. The harness uses a fake client, so it says nothing about real widgets, rendering or frame rate.
+
+## Final manual acceptance (before v1.0.0)
+
+Not yet done. Each check ends with every icon looking normal.
+
+- [ ] Reset the plugin's settings to defaults. Eating, equipment swaps, fades, scales and stack pulses look right at 100 ms, and drinking at 400 ms.
+- [ ] No extra outline during any animation. Stack numbers (yellow, white and, if to hand, green) and a noted item look the same animating as at rest.
+- [ ] Drinking duration slider reaches 1,800 ms; the other durations stop at 600 ms.
+- [ ] At 1,800 ms, drink with Drain and with Crossfade.
+- [ ] At 1,800 ms: drink again mid-animation, and finish a potion dose by dose.
+- [ ] At 1,800 ms, mid-animation: move the potion, deposit it, and open the bank.
+- [ ] At 1,800 ms, mid-animation: switch the plugin off (the item returns at once), then on (nothing replays).
+- [ ] Gear switch, deposit all and withdraw, and hop worlds during an animation.
+
