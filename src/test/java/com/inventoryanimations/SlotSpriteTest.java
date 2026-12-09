@@ -34,7 +34,16 @@ import java.awt.geom.AffineTransform;
 import java.awt.image.BufferedImage;
 import org.junit.Test;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.fail;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 public class SlotSpriteTest
 {
@@ -107,5 +116,79 @@ public class SlotSpriteTest
 		assertEquals(RED, canvas.getRGB(26, 23));
 		assertEquals(0, canvas.getRGB(8, 8));
 		assertEquals(0, canvas.getRGB(27, 24));
+	}
+
+	@Test
+	public void disposesItsCopyOfTheGraphicsOnceDrawn()
+	{
+		final Graphics2D own = mock(Graphics2D.class);
+		final Graphics2D copy = mock(Graphics2D.class);
+		when(own.create()).thenReturn(copy);
+
+		SlotSprite.draw(own, solid(RED), new Rectangle(0, 0, 36, 32), 1f, 1f);
+
+		verify(copy).dispose();
+	}
+
+	@Test
+	public void disposesItsCopyOfTheGraphicsWhenDrawingFails()
+	{
+		final Graphics2D own = mock(Graphics2D.class);
+		final Graphics2D copy = mock(Graphics2D.class);
+		when(own.create()).thenReturn(copy);
+		final IllegalStateException failure = new IllegalStateException("draw failed");
+		doThrow(failure).when(copy).drawImage(any(BufferedImage.class), anyInt(), anyInt(), anyInt(), anyInt(), isNull());
+
+		try
+		{
+			SlotSprite.draw(own, solid(RED), new Rectangle(0, 0, 36, 32), 0.5f, 1f);
+			fail("a failure to draw is not hidden");
+		}
+		catch (IllegalStateException e)
+		{
+			assertEquals(failure, e);
+		}
+
+		verify(copy).dispose();
+	}
+
+	@Test
+	public void asksForBilinearInterpolationOnItsCopyOnly()
+	{
+		final Graphics2D own = mock(Graphics2D.class);
+		final Graphics2D copy = mock(Graphics2D.class);
+		when(own.create()).thenReturn(copy);
+
+		SlotSprite.draw(own, solid(RED), new Rectangle(0, 0, 36, 32), 0.5f, 1f);
+
+		verify(copy).setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+		verify(own, org.mockito.Mockito.never()).setRenderingHint(any(RenderingHints.Key.class), any());
+	}
+
+	@Test
+	public void aShrunkenSpriteIsSmoothedNotSampled()
+	{
+		// Alternating black and white columns. Nearest neighbour would keep only pure black or white; smoothing averages neighbours into grey.
+		final BufferedImage stripes = new BufferedImage(36, 32, BufferedImage.TYPE_INT_ARGB);
+		for (int y = 0; y < stripes.getHeight(); y++)
+		{
+			for (int x = 0; x < stripes.getWidth(); x++)
+			{
+				stripes.setRGB(x, y, x % 2 == 0 ? 0xFF000000 : 0xFFFFFFFF);
+			}
+		}
+
+		SlotSprite.draw(graphics, stripes, new Rectangle(0, 0, 36, 32), 0.5f, 1f);
+
+		int grey = 0;
+		for (int x = 9; x < 27; x++)
+		{
+			final int red = (canvas.getRGB(x, 16) >> 16) & 0xFF;
+			if (red > 0x20 && red < 0xDF)
+			{
+				grey++;
+			}
+		}
+		assertNotEquals("some of the pixels are an average of two stripes", 0, grey);
 	}
 }

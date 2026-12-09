@@ -33,20 +33,23 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import net.runelite.api.Client;
 import net.runelite.api.EquipmentInventorySlot;
+import net.runelite.api.GameState;
 import net.runelite.api.Item;
 import net.runelite.api.ItemContainer;
 import net.runelite.api.MenuAction;
 import net.runelite.api.MenuEntry;
 import net.runelite.api.ScriptID;
+import net.runelite.api.events.BeforeRender;
+import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.ItemContainerChanged;
 import net.runelite.api.events.MenuOptionClicked;
 import net.runelite.api.events.ScriptPostFired;
+import net.runelite.api.events.WidgetClosed;
 import net.runelite.api.events.WidgetLoaded;
 import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.gameval.InventoryID;
 import net.runelite.api.widgets.Widget;
 import net.runelite.client.callback.ClientThread;
-import net.runelite.client.game.ItemManager;
 import net.runelite.client.ui.overlay.OverlayManager;
 import net.runelite.client.util.AsyncBufferedImage;
 import org.junit.Before;
@@ -54,7 +57,6 @@ import org.junit.Test;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotEquals;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.CALLS_REAL_METHODS;
 import static org.mockito.Mockito.doAnswer;
@@ -107,10 +109,10 @@ public class AnimationLifecycleTest
 
 	private final Client client = mock(Client.class);
 	private final ClientThread clientThread = mock(ClientThread.class);
-	private final ItemManager itemManager = mock(ItemManager.class);
+	private final ItemSprites sprites = mock(ItemSprites.class);
 	private final InventoryAnimationsConfig config = mock(InventoryAnimationsConfig.class, CALLS_REAL_METHODS);
-	private final InventoryFadeOutOverlay fadeOut = new InventoryFadeOutOverlay(client, itemManager, config);
-	private final InventoryScaleInOverlay scaleIn = new InventoryScaleInOverlay(client, itemManager);
+	private final InventoryFadeOutOverlay fadeOut = new InventoryFadeOutOverlay(client, sprites, config);
+	private final InventoryScaleInOverlay scaleIn = new InventoryScaleInOverlay(client, sprites);
 	private final InventoryAnimationsPlugin plugin = new InventoryAnimationsPlugin();
 	private final Widget items = mock(Widget.class);
 	private final Map<Integer, FakeSlot> inventory = new HashMap<>();
@@ -149,7 +151,7 @@ public class AnimationLifecycleTest
 				image.setRGB(x, y, RED);
 			}
 		}
-		when(itemManager.getImage(anyInt(), anyInt(), anyBoolean())).thenReturn(image);
+		when(sprites.create(anyInt(), anyInt())).thenReturn(image);
 
 		when(client.getWidget(InterfaceID.Inventory.ITEMS)).thenReturn(items);
 		sword = inventorySlot(SWORD_SLOT, SWORD_SLOT_BOUNDS, SWORD);
@@ -619,5 +621,177 @@ public class AnimationLifecycleTest
 
 		assertEquals(0, pixel(frame(60), WEAPON_BOUNDS));
 		assertEquals(0, weapon.opacity.get());
+	}
+
+	private static GameStateChanged state(GameState gameState)
+	{
+		final GameStateChanged event = new GameStateChanged();
+		event.setGameState(gameState);
+		return event;
+	}
+
+	private int previousIdOfFade(int key) throws Exception
+	{
+		final Field fades = InventoryFadeIn.class.getDeclaredField("fades");
+		fades.setAccessible(true);
+		final Object fade = ((Map<?, ?>) fades.get(fadeIn())).get(key);
+		if (fade == null)
+		{
+			return -2;
+		}
+		final Field previous = fade.getClass().getDeclaredField("previousId");
+		previous.setAccessible(true);
+		return previous.getInt(fade);
+	}
+
+	@Test
+	public void theBeforeRenderEventAdvancesTheAnimations() throws Exception
+	{
+		wornChanges(SWORD);
+		plugin.onBeforeRender(new BeforeRender());
+		assertEquals("the render event begins the pending worn fade", 255, weapon.opacity.get());
+	}
+
+	@Test
+	public void closingASidePanelRestoresNativeIconsAndForgetsGhosts() throws Exception
+	{
+		inventoryChanges(EMPTY_ID, PIE);
+		wornChanges(SWORD);
+		frame(20);
+		assertEquals(255, weapon.opacity.get());
+		assertNotEquals(0, pixel(frame(30), SWORD_SLOT_BOUNDS));
+
+		plugin.onWidgetClosed(new WidgetClosed(InterfaceID.BANKSIDE, 0, true));
+
+		assertEquals(0, weapon.opacity.get());
+		assertEquals(0, pixel(frame(40), SWORD_SLOT_BOUNDS));
+	}
+
+	@Test
+	public void aScriptThatIsNotTheSlotDrawIsIgnored() throws Exception
+	{
+		final Item[] contents = new Item[28];
+		java.util.Arrays.fill(contents, new Item(EMPTY_ID, 0));
+		contents[SWORD_SLOT] = new Item(SWORD, 1);
+		contents[PIE_SLOT] = new Item(OTHER_SWORD, 1);
+		change(InventoryID.INV, contents);
+		pie.item.set(OTHER_SWORD);
+		when(client.getScriptActiveWidget()).thenReturn(pie.widget);
+
+		plugin.onScriptPostFired(new ScriptPostFired(1));
+
+		assertEquals("another script does not begin the fade", 0, pie.opacity.get());
+	}
+
+	@Test
+	public void loggingOutDropsTheInventoryBaseline() throws Exception
+	{
+		plugin.onGameStateChanged(state(GameState.LOGIN_SCREEN));
+		inventoryChanges(SWORD, EMPTY_ID);
+		assertEquals("what is missing after logging in is not a removal", 0, pixel(frame(30), PIE_SLOT_BOUNDS));
+	}
+
+	@Test
+	public void loggingOutDropsAnEatClickSoALaterChangeIsNotAMeal() throws Exception
+	{
+		click("Eat", PIE_SLOT, PIE);
+		plugin.onGameStateChanged(state(GameState.LOGIN_SCREEN));
+		inventoryChanges(SWORD, PIE);
+		inventoryChanges(SWORD, OTHER_SWORD);
+		assertEquals("a click from before logging out does not make a later change a meal", -1, previousIdOfFade(PIE_SLOT));
+	}
+
+	@Test
+	public void loggingOutRestoresIconsAndForgetsGhosts() throws Exception
+	{
+		inventoryChanges(EMPTY_ID, PIE);
+		wornChanges(SWORD);
+		frame(20);
+		assertEquals(255, weapon.opacity.get());
+
+		plugin.onGameStateChanged(state(GameState.LOGIN_SCREEN));
+
+		assertEquals(0, weapon.opacity.get());
+		assertEquals(0, pixel(frame(40), SWORD_SLOT_BOUNDS));
+	}
+
+	@Test
+	public void shuttingDownForgetsGhosts() throws Exception
+	{
+		inventoryChanges(EMPTY_ID, PIE);
+		assertNotEquals(0, pixel(frame(30), SWORD_SLOT_BOUNDS));
+
+		plugin.shutDown();
+
+		assertEquals(0, pixel(frame(40), SWORD_SLOT_BOUNDS));
+	}
+
+	@Test
+	public void shuttingDownDropsAnEatClick() throws Exception
+	{
+		click("Eat", PIE_SLOT, PIE);
+		plugin.shutDown();
+		plugin.startUp();
+		inventoryChanges(SWORD, PIE);
+		inventoryChanges(SWORD, OTHER_SWORD);
+		assertEquals(-1, previousIdOfFade(PIE_SLOT));
+	}
+
+	@Test
+	public void shuttingDownDropsBothBaselines() throws Exception
+	{
+		plugin.shutDown();
+		plugin.startUp();
+		inventoryChanges(SWORD, EMPTY_ID);
+		wornChanges(SWORD);
+		assertEquals("no baseline was kept, so the removal is not a removal", 0, pixel(frame(30), PIE_SLOT_BOUNDS));
+		assertEquals("no baseline was kept, so the worn item does not animate", 0, weapon.opacity.get());
+	}
+
+	@Test
+	public void startingUpSeedsBothBaselinesFromWhatIsHeld() throws Exception
+	{
+		final Item[] held = new Item[28];
+		java.util.Arrays.fill(held, new Item(EMPTY_ID, 0));
+		held[SWORD_SLOT] = new Item(SWORD, 1);
+		held[PIE_SLOT] = new Item(PIE, 1);
+		final ItemContainer inventoryContainer = mock(ItemContainer.class);
+		when(inventoryContainer.getItems()).thenReturn(held);
+		when(client.getItemContainer(InventoryID.INV)).thenReturn(inventoryContainer);
+		final Item[] worn = new Item[14];
+		java.util.Arrays.fill(worn, new Item(EMPTY_ID, 0));
+		final ItemContainer wornContainer = mock(ItemContainer.class);
+		when(wornContainer.getItems()).thenReturn(worn);
+		when(client.getItemContainer(InventoryID.WORN)).thenReturn(wornContainer);
+
+		plugin.shutDown();
+		plugin.startUp();
+		inventoryChanges(SWORD, EMPTY_ID);
+		wornChanges(SWORD);
+
+		assertNotEquals("the pie that was held has been eaten away, which is a removal", 0, pixel(frame(30), PIE_SLOT_BOUNDS));
+		frame(20);
+		assertEquals("the sword was equipped after start-up, which animates", 255, weapon.opacity.get());
+	}
+
+	@Test
+	public void aWornContainerWithMoreSlotsThanTheClientHasTodayDoesNotBreakTheFrames() throws Exception
+	{
+		// A later client could report more worn slots than there are interfaces for; those have no icon to animate
+		final Item[] before = new Item[16];
+		java.util.Arrays.fill(before, new Item(EMPTY_ID, 0));
+		change(InventoryID.WORN, before);
+		final Item[] after = before.clone();
+		after[14] = new Item(SWORD, 1);
+		after[15] = new Item(OTHER_SWORD, 1);
+		change(InventoryID.WORN, after);
+
+		// None of this throws, and the slots that do exist are untouched
+		frame(20);
+		frame(60);
+		assertEquals(0, frame(1000).getRGB(WEAPON_BOUNDS.x + 18, WEAPON_BOUNDS.y + 16));
+		assertEquals(0, weapon.opacity.get());
+		assertEquals(0, sword.opacity.get());
+		assertEquals(0, pie.opacity.get());
 	}
 }

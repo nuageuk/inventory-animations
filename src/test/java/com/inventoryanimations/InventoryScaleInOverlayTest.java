@@ -31,7 +31,6 @@ import java.awt.image.BufferedImage;
 import net.runelite.api.Client;
 import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.widgets.Widget;
-import net.runelite.client.game.ItemManager;
 import net.runelite.client.ui.overlay.OverlayLayer;
 import org.junit.Test;
 import static com.inventoryanimations.InventoryScaleInOverlay.STALL_NANOS;
@@ -49,7 +48,7 @@ public class InventoryScaleInOverlayTest
 	private static final int BANKSIDE = InterfaceID.Bankside.ITEMS;
 
 	private final Client client = mock(Client.class);
-	private final InventoryScaleInOverlay overlay = new InventoryScaleInOverlay(client, mock(ItemManager.class));
+	private final InventoryScaleInOverlay overlay = new InventoryScaleInOverlay(client, mock(ItemSprites.class));
 	private final BufferedImage canvas = new BufferedImage(300, 40, BufferedImage.TYPE_INT_ARGB);
 	private final Graphics2D graphics = canvas.createGraphics();
 

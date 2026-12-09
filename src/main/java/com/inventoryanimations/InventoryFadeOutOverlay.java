@@ -37,7 +37,6 @@ import javax.inject.Inject;
 import net.runelite.api.Client;
 import net.runelite.api.Item;
 import net.runelite.api.widgets.Widget;
-import net.runelite.client.game.ItemManager;
 import net.runelite.client.ui.overlay.Overlay;
 import net.runelite.client.ui.overlay.OverlayLayer;
 import net.runelite.client.ui.overlay.OverlayPosition;
@@ -51,10 +50,16 @@ import net.runelite.client.ui.overlay.OverlayPosition;
  */
 class InventoryFadeOutOverlay extends Overlay
 {
+	/** Marks a ghost that has not been drawn yet. A real start may be any value, including zero, which the clock can return. */
+	private static final long NOT_STARTED = Long.MIN_VALUE;
+
 	private static class Ghost
 	{
 		private final Item item;
 		private final long registered;
+		/** The sprite, built the first time the ghost is drawn and kept until it ends, or null if the client could not build one. */
+		private BufferedImage image;
+		private boolean imageBuilt;
 		/**
 		 * Settings are fixed when the ghost is registered, so changing them never disturbs a running animation.
 		 * A duration of zero means that effect is off.
@@ -66,7 +71,7 @@ class InventoryFadeOutOverlay extends Overlay
 		private final Easing easing;
 		/** How long the ghost lasts, which is as long as its longest effect. */
 		private final long duration;
-		private long start;
+		private long start = NOT_STARTED;
 
 		private Ghost(Item item, long registered, long fadeDuration, float startAlpha, long scaleDuration, float endScale, Easing easing)
 		{
@@ -82,15 +87,15 @@ class InventoryFadeOutOverlay extends Overlay
 	}
 
 	private final Client client;
-	private final ItemManager itemManager;
+	private final ItemSprites sprites;
 	private final InventoryAnimationsConfig config;
 	private final Map<Integer, Ghost> ghosts = new HashMap<>();
 
 	@Inject
-	InventoryFadeOutOverlay(Client client, ItemManager itemManager, InventoryAnimationsConfig config)
+	InventoryFadeOutOverlay(Client client, ItemSprites sprites, InventoryAnimationsConfig config)
 	{
 		this.client = client;
-		this.itemManager = itemManager;
+		this.sprites = sprites;
 		this.config = config;
 		setPosition(OverlayPosition.DYNAMIC);
 		setLayer(OverlayLayer.ABOVE_WIDGETS);
@@ -108,7 +113,8 @@ class InventoryFadeOutOverlay extends Overlay
 
 		ghosts.put(slot, new Ghost(item, now,
 			fade ? TimeUnit.MILLISECONDS.toNanos(config.fadeOutDuration()) : 0,
-			config.fadeOutVisibility() / 100f,
+			// A profile edited by hand can hold what the settings panel would not allow
+			Math.max(0, Math.min(100, config.fadeOutVisibility())) / 100f,
 			scale ? TimeUnit.MILLISECONDS.toNanos(config.scaleOutDuration()) : 0,
 			config.scaleOutEnd() / 100f, config.easing()));
 	}
@@ -157,7 +163,7 @@ class InventoryFadeOutOverlay extends Overlay
 				continue;
 			}
 
-			if (ghost.start == 0)
+			if (ghost.start == NOT_STARTED)
 			{
 				ghost.start = now;
 			}
@@ -167,7 +173,7 @@ class InventoryFadeOutOverlay extends Overlay
 
 	private static boolean isLive(Ghost ghost, Widget slot, long now)
 	{
-		if (ghost.start == 0)
+		if (ghost.start == NOT_STARTED)
 		{
 			return now - ghost.registered <= InventorySlots.REDRAW_TIMEOUT_NANOS;
 		}
@@ -180,7 +186,15 @@ class InventoryFadeOutOverlay extends Overlay
 	{
 		final float alpha = ghost.fadeDuration == 0 ? 1f : ghost.startAlpha * (1f - ghost.easing.apply(elapsed / (float) ghost.fadeDuration));
 		final float scale = ghost.scaleDuration == 0 ? 1f : 1f - (1f - ghost.endScale) * ghost.easing.apply(elapsed / (float) ghost.scaleDuration);
-		final BufferedImage image = itemManager.getImage(ghost.item.getId(), ghost.item.getQuantity(), ghost.item.getQuantity() > 1);
-		SlotSprite.draw(graphics, image, bounds, scale, alpha);
+		if (!ghost.imageBuilt)
+		{
+			ghost.imageBuilt = true;
+			ghost.image = sprites.create(ghost.item.getId(), ghost.item.getQuantity());
+		}
+		// Without a sprite there is nothing to draw, and the ghost simply ends on time
+		if (ghost.image != null)
+		{
+			SlotSprite.draw(graphics, ghost.image, bounds, scale, alpha);
+		}
 	}
 }

@@ -35,7 +35,6 @@ import net.runelite.api.Item;
 import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.widgets.Widget;
 import net.runelite.client.callback.ClientThread;
-import net.runelite.client.game.ItemManager;
 import net.runelite.client.ui.overlay.OverlayLayer;
 import net.runelite.client.util.AsyncBufferedImage;
 import org.junit.Before;
@@ -44,7 +43,6 @@ import org.junit.Test;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
@@ -68,13 +66,13 @@ public class InventoryFadeOutOverlayTest
 	private static final Item SHARK = new Item(385, 1);
 
 	private final Client client = mock(Client.class);
-	private final ItemManager itemManager = mock(ItemManager.class);
+	private final ItemSprites sprites = mock(ItemSprites.class);
 	private final Widget items = mock(Widget.class);
 	private final Widget slot = mock(Widget.class);
 	private final Graphics2D graphics = mock(Graphics2D.class);
 	private final AsyncBufferedImage image = mock(AsyncBufferedImage.class);
 	private final InventoryAnimationsConfig config = mock(InventoryAnimationsConfig.class, CALLS_REAL_METHODS);
-	private final InventoryFadeOutOverlay overlay = new InventoryFadeOutOverlay(client, itemManager, config);
+	private final InventoryFadeOutOverlay overlay = new InventoryFadeOutOverlay(client, sprites, config);
 
 	@Before
 	public void setUp()
@@ -89,7 +87,7 @@ public class InventoryFadeOutOverlayTest
 		when(slot.isHidden()).thenReturn(true);
 		when(image.getWidth()).thenReturn(36);
 		when(image.getHeight()).thenReturn(32);
-		when(itemManager.getImage(anyInt(), anyInt(), anyBoolean())).thenReturn(image);
+		when(sprites.create(anyInt(), anyInt())).thenReturn(image);
 	}
 
 	private void verifyDrawn(int times)
@@ -142,8 +140,8 @@ public class InventoryFadeOutOverlayTest
 		when(items.getChild(9)).thenReturn(other);
 		when(other.getBounds()).thenReturn(new Rectangle(140, 60, 36, 32));
 		when(other.isHidden()).thenReturn(true);
-		when(itemManager.getImage(eq(firstItem), anyInt(), anyBoolean())).thenReturn(solid(red));
-		when(itemManager.getImage(eq(secondItem), anyInt(), anyBoolean())).thenReturn(solid(blue));
+		when(sprites.create(eq(firstItem), anyInt())).thenReturn(solid(red));
+		when(sprites.create(eq(secondItem), anyInt())).thenReturn(solid(blue));
 		final BufferedImage canvas = new BufferedImage(300, 120, BufferedImage.TYPE_INT_ARGB);
 
 		overlay.add(firstSlot, new Item(firstItem, 1), T0);
@@ -171,7 +169,7 @@ public class InventoryFadeOutOverlayTest
 	{
 		doReturn(50).when(config).fadeOutVisibility();
 		doReturn(false).when(config).scaleOut();
-		when(itemManager.getImage(anyInt(), anyInt(), anyBoolean())).thenReturn(solid(0xFFFF0000));
+		when(sprites.create(anyInt(), anyInt())).thenReturn(solid(0xFFFF0000));
 		overlay.add(SLOT, SHARK, System.nanoTime());
 		return new BufferedImage(300, 120, BufferedImage.TYPE_INT_ARGB);
 	}
@@ -497,7 +495,7 @@ public class InventoryFadeOutOverlayTest
 
 		overlay.render(graphics, T0);
 
-		verify(itemManager).getImage(995, 250, true);
+		verify(sprites).create(995, 250);
 	}
 
 	private static final int RED = 0xFFFF0000;
@@ -513,7 +511,7 @@ public class InventoryFadeOutOverlayTest
 	@Test
 	public void ghostIsNotDrawnWhileTheInventoryTabIsHidden()
 	{
-		when(itemManager.getImage(anyInt(), anyInt(), anyBoolean())).thenReturn(solid(RED));
+		when(sprites.create(anyInt(), anyInt())).thenReturn(solid(RED));
 		overlay.add(SLOT, SHARK, T0);
 		when(items.isHidden()).thenReturn(true);
 
@@ -522,5 +520,67 @@ public class InventoryFadeOutOverlayTest
 		// Showing the tab again later must not replay it
 		when(items.isHidden()).thenReturn(false);
 		assertEquals(0, canvasAt(T0 + MS).getRGB(58, 76));
+	}
+
+	// A profile that was edited by hand or imported can hold a visibility the settings panel would not allow
+
+	private float firstAlphaWithVisibility(int visibility)
+	{
+		doReturn(visibility).when(config).fadeOutVisibility();
+		doReturn(false).when(config).scaleOut();
+		overlay.add(SLOT, SHARK, T0);
+		overlay.render(graphics, T0);
+		return alphaAt(0);
+	}
+
+	@Test
+	public void aStartingVisibilityAbove100DrawsAtFullAlpha()
+	{
+		assertEquals(1f, firstAlphaWithVisibility(150), 0.001f);
+	}
+
+	@Test
+	public void anExtremeStartingVisibilityDrawsWithoutFailingAndStaysInRange()
+	{
+		doReturn(false).when(config).scaleOut();
+		int draw = 0;
+		for (int visibility : new int[]{Integer.MAX_VALUE, 1000, 101, -1, -1000, Integer.MIN_VALUE})
+		{
+			doReturn(visibility).when(config).fadeOutVisibility();
+			overlay.add(SLOT, SHARK, T0);
+			overlay.render(graphics, T0);
+
+			final float alpha = alphaAt(draw++);
+			assertTrue("visibility " + visibility + " drew with alpha " + alpha, alpha >= 0f && alpha <= 1f);
+		}
+	}
+
+	@Test
+	public void aNegativeStartingVisibilityDrawsFullyTransparent()
+	{
+		assertEquals(0f, firstAlphaWithVisibility(-50), 0.001f);
+	}
+
+	@Test
+	public void aStartingVisibilityInRangeIsNotChanged()
+	{
+		assertEquals(0.37f, firstAlphaWithVisibility(37), 0.001f);
+	}
+
+	// The clock may return any value, zero included, and that is not "not started"
+
+	@Test
+	public void aGhostThatStartsWhenTheClockReadsZeroStillRunsItsFullCourse()
+	{
+		doReturn(false).when(config).scaleOut();
+		doReturn(100).when(config).fadeOutDuration();
+		overlay.add(SLOT, SHARK, 0);
+
+		overlay.render(graphics, 0);
+		overlay.render(graphics, 40 * MS);
+		overlay.render(graphics, 400 * MS);
+
+		verifyDrawn(2);
+		assertEquals("it has faded by the time it was drawn the second time, not started again", 0.6f, alphaAt(1), 0.001f);
 	}
 }

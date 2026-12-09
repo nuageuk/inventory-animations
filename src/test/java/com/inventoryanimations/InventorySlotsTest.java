@@ -190,4 +190,18 @@ public class InventorySlotsTest
 		when(equipmentSide.isHidden()).thenReturn(true);
 		assertEquals(inventory, InventorySlots.active(client));
 	}
+
+	@Test
+	public void anEquipmentKeyBeyondTheKnownSlotsHasNoWidgetAndIsNeverActive()
+	{
+		final Widget icon = layerWithIcon(InterfaceID.Wornitems.SLOT13, false);
+		final int beyond = InventorySlots.EQUIPMENT_KEY + EquipmentInventorySlot.AMMO.getSlotIdx() + 1;
+
+		assertEquals("the last known slot is still found", icon, InventorySlots.widget(client, null, beyond - 1));
+		assertNull(InventorySlots.widget(client, null, beyond));
+		assertNull(InventorySlots.widget(client, null, beyond + 100));
+		assertNull(InventorySlots.widget(client, null, Integer.MAX_VALUE));
+		assertFalse(InventorySlots.isActive(client, beyond, icon));
+		assertFalse(InventorySlots.isActive(client, Integer.MAX_VALUE, icon));
+	}
 }
