@@ -172,3 +172,23 @@ Source review of the last two, at the revisions the Plugin Hub pins (Consumable 
 - Both draw with a `WidgetItemOverlay`. RuneLite renders those right after the interface is drawn (`Hooks.drawInterface`, layer `MANUAL`), so they sit below any `ABOVE_WIDGETS` overlay.
 - Consumable Cooldowns draws a semi-transparent fill of the item's shape over each item on cooldown, and nothing else. While our overlay draws the item sprite (which is opaque) above the widgets, that fill is underneath it. When the animation ends the native slot is restored and the fill shows again, which is the abrupt change seen. The tint is covered rather than missing, and no widget opacity is shared. Showing it during an animation would mean drawing in that same pass, which gives up drawing above the widgets (a requirement for these overlays, which are `ABOVE_WIDGETS`), or drawing the other plugin's tint ourselves, which would be specific to it. Left as a documented limitation.
 - Inventory ReTexture (Hide original sprite is on by default) sets the opacity of a re-textured item's slot to 255 each time it draws and leaves it there, and draws the replacement icon from its overlay. The two plugins use the same opacity value for "native hidden". Our code treats a slot that is already fully hidden as having nothing to animate (`fade.original >= hidden` in `InventoryFadeIn.step`), so appearance, replacement and pulses are skipped there, and it restores only what it wrote. A removal is different: a harness probe with a slot left at opacity 255 draws the ghost of the original item's sprite, not the replacement icon the player sees. Only ReTexture knows which icon is shown, so showing it correctly needs its mapping. Suppressing the ghost for a slot that another plugin has already hidden is a possible small change, but would make those items never animate, and it was not made without a way to confirm it in the client. A new item arriving in a slot before ReTexture has hidden it still animates as the original item, then changes.
+
+## Release preparation pass (2026-12-09)
+
+Automated, run on this branch after merging `main` (`src` identical to `main`):
+
+- Clean build (`./gradlew clean build --offline`): 341 tests, none failing.
+- Full mutation run: 37 of 37 killed, none survived or failed to apply, sources restored and the working tree clean afterwards.
+- Production LOC (physical / meaningful, the method in this file's history): 2,433 / 1,747 before this pass, 2,427 / 1,743 after.
+
+Changes in the pass: the unused no-overlay mode of `InventoryFadeIn` was removed (its tests now use a mock overlay that has no sprite, which fades only; the one test of the removed path was deleted), the unused Lombok dependency was dropped, and the default durations became 100 ms (drinking 400 ms). Tests that time animations pin the old 150 ms in their setup (`PluginHarness.pinDurations`), so their assertions are unchanged; `InventoryAnimationsConfigTest` asserts the new defaults.
+
+Audit findings left as they are:
+
+- Per frame, `InventoryScaleInOverlay.render` re-resolves the active inventory for each animated slot, and `update` and the two overlays each resolve it once. It only happens while something is animating, and it is a handful of widget lookups. No baseline was measured, so it is not claimed to matter.
+- `onMenuOptionClicked` names `Bankside.ITEMS` and `BankDepositbox.INVENTORY` when clearing eat clicks. A click in the bank's worn view clears them all instead of one slot, which is the conservative result. A change was tried and dropped because no test could tell the two apart.
+- The shutdown and logout resets overlap deliberately; the captured `stopping` fade is guarded by a mutant.
+
+Defaults are written into a profile the first time a plugin loads (`ConfigManager.setDefaultConfiguration` with `override` false), and a saved value is never overwritten. A profile that has already run the plugin keeps 150 ms until its settings are reset, and a new profile gets 100 ms.
+
+Previously accepted by hand (see the record above): all interfaces, the ghost correction, combo consumption, rapid equipment switching, and the compatibility results. Not checked by hand since the defaults changed: how the 100 ms and 400 ms defaults look and feel in the live client. Item sets and the party chest remain unsupported.
