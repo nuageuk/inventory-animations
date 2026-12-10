@@ -569,7 +569,7 @@ MUTANTS = [
      'drinking duration',
      'the drinking default is 300 ms',
      'src/main/java/com/inventoryanimations/InventoryAnimationsConfig.java',
-     'default int drinkingDuration()\n\t{\n\t\treturn 400;',
+     'default int drinkingDuration()\n\t{\n\t\treturn 1800;',
      'default int drinkingDuration()\n\t{\n\t\treturn 300;'),
     ('R06',
      'drinking duration',

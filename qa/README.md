@@ -220,7 +220,24 @@ Defaults are written into a profile the first time a plugin loads (`ConfigManage
 
 Previously accepted by hand (see the record above): all interfaces, the ghost correction, combo consumption, rapid equipment switching, and the compatibility results. Not checked by hand since the defaults changed: how the 100 ms and 400 ms defaults look and feel in the live client. Item sets and the party chest remain unsupported.
 
+## Final baseline (2026-12-10)
+
+This is the current result. It covers `main` at `aa0e7cd`, merged into this branch (`871db51`); `src` is identical on both.
+
+- Clean build (`./gradlew clean build --offline`) on this branch: 407 tests in 21 classes, 0 failures, 0 errors, 0 skipped. RuneLite client 1.13.9.
+- `0890d40`: a drain now spends time on each row in proportion to how much it differs between the two sprites. Four tests were added to `SpriteBlendTest`.
+  One assertion in `ExtendedDrinkingTest` was relaxed, from fully drained to alpha below 40 at 1,700 of 1,800 ms, because the level now finishes later.
+- `aa0e7cd`: the defaults are 200 ms for fades, scales, pulses, equipment replacement and eating, and 1,800 ms with Linear easing for drinking.
+  Ranges, keys, intensities, the other easings and the Drain style are unchanged. Two waits in `AnimationLifecycleTest` went from 1,000 to 2,500 ms, with the same assertions.
+- Accepted by eye in the live client: the revised drain at 400 and 1,800 ms, and a potion moved during the animation returning to its native appearance at once.
+- Mutation testing was not run again. R05 was updated for the 1,800 ms drinking default and checked only to apply (`--list`). No mutant covers the new row spacing in `SpriteBlend`.
+  The seeded stability harness was not run again either.
+- First install, on a throwaway RuneLite home at the login screen, with the plugin loaded as a built-in rather than from the Plugin Hub: all 30 defaults were written
+  to the new profile and the plugin started without errors. Three values then edited in that profile were still in place after a restart.
+
 ## Final automated QA (2026-12-09)
+
+Superseded by the final baseline above; the results here are those of `cd25eb4`.
 
 Run for `main` at `cd25eb4`, merged into this branch (`79d0a2e`); `src` is identical on both. RuneLite client resolved to 1.13.9 (`build.gradle` asks for `latest.release`).
 
@@ -246,14 +263,17 @@ Heap after garbage collection stayed level in the valid-settings run. The harnes
 
 ## Final manual acceptance (before v1.0.0)
 
-Not yet done. Each check ends with every icon looking normal.
+Partly done. A box is ticked only where the whole line has been checked by hand; notes record what has been checked of the others. Each check ends with every icon looking normal.
 
-- [ ] Reset the plugin's settings to defaults. Eating, equipment swaps, fades, scales and stack pulses look right at 100 ms, and drinking at 400 ms.
+- [ ] Reset the plugin's settings to defaults. Eating, equipment swaps, fades, scales and stack pulses look right at 200 ms, and drinking at 1,800 ms.
+  The defaults were chosen after trying them in the live client. The check on a reset profile with the final commit is still to do.
 - [ ] No extra outline during any animation. Stack numbers (yellow, white and, if to hand, green) and a noted item look the same animating as at rest.
 - [ ] Drinking duration slider reaches 1,800 ms; the other durations stop at 600 ms.
 - [ ] At 1,800 ms, drink with Drain and with Crossfade.
+  Drain accepted at 400 and 1,800 ms (2026-12-10). Crossfade at 1,800 ms not recorded.
 - [ ] At 1,800 ms: drink again mid-animation, and finish a potion dose by dose.
 - [ ] At 1,800 ms, mid-animation: move the potion, deposit it, and open the bank.
+  Moving the potion restores its native appearance at once (2026-12-10). Depositing and opening the bank not recorded.
 - [ ] At 1,800 ms, mid-animation: switch the plugin off (the item returns at once), then on (nothing replays).
 - [ ] Gear switch, deposit all and withdraw, and hop worlds during an animation.
 
