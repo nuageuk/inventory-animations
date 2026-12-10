@@ -2,7 +2,11 @@
 
 <img src="assets/inventory-animations-logo.png" alt="Inventory Animations logo" width="96">
 
-Items in RuneScape snap in and out of existence. Inventory Animations gives your inventory and worn equipment smooth fades, scaling and pulses instead, and shows food and potions being eaten and drunk. It is purely cosmetic: it never changes your items, clicks, menus or inputs, and nothing is sent to the game.
+Items in RuneScape snap in and out of existence. Inventory Animations gives your inventory and worn equipment smooth fades, scaling and pulses instead, and shows food and potions being eaten and drunk. It is purely cosmetic, and nothing is sent to the game.
+
+**Animations never delay your actions.** Gear switches, eating, drinking, banking and other inventory interactions remain fully responsive while animations are playing. You do not need to wait for an animation to finish before interacting with an item again.
+
+Only the visual appearance changes. Native click areas, menus and game mechanics remain untouched.
 
 [Installation](#installation)
 
@@ -94,7 +98,7 @@ In **Fast switching**, turning **Equipment** off also stops worn items animating
 
 ### Responsiveness
 
-Animations only change what you see. A slot may already hold something new, or be empty, while its animation is still playing, and your clicks act on what is really there. Settings that show items faster help you recognise them sooner; they do not change how quickly the game responds.
+A slot may already hold something new, or be empty, while its animation is still playing, and your clicks act on what is really there. Settings that show items faster help you recognise them sooner.
 
 Fade and scale have separate durations and run independently. An animation that uses both ends when the longer one finishes.
 
@@ -226,7 +230,7 @@ Worn items that are equipped or removed use the fade and scale sections, like in
 
 ## Compatibility and limitations
 
-The plugin only changes how an item is drawn. Scaling, pulses, replacements, eating, drinking and items leaving are drawn above the interface, so while one plays it can cover what other plugins draw on that slot. A fade-in with **Scale in** off instead fades the game's own item.
+Scaling, pulses, replacements, eating, drinking and items leaving are drawn above the interface, so while one plays it can cover what other plugins draw on that slot. A fade-in with **Scale in** off instead fades the game's own item.
 
 Dragging an item ends an effect drawn above the interface and shows the game's own item; a fade on the game's item carries on while you drag. The game's item is also shown if an effect cannot be drawn.
 
