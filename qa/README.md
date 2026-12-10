@@ -225,7 +225,29 @@ Previously accepted by hand (see the record above): all interfaces, the ghost co
 
 ## Current baseline (2026-12-10)
 
-This covers version 1.0.0, `main` at `bafc8c0`, merged into this branch (`97c7eb7`); `src` is the same git tree (`b30fa5c`) on both.
+This covers version 1.0.0, `main` at `dd0ad1e`, merged into this branch (`b62058a`); `src` is the same git tree (`815f2c2`) on both.
+
+`dd0ad1e` is a presentation and documentation change on top of `bafc8c0`. The version, animation behaviour, defaults, configuration keys, positions, ranges and overlay priorities are unchanged.
+
+- Three display strings in `InventoryAnimationsConfig`: the equipment easing label is now "Replace easing", as "Replacement easing" was cut off in the panel,
+  and the tooltips of Animate while banking and of Equipment's Enabled name the deposit box.
+- The README opens with a comparison of the game with and without the plugin, with the twelve-tile showcase in a collapsed section. It adds a Fast switching
+  suggested configuration and notes on responsiveness, Barbarian vial smashing, compatibility and unsupported storage screens.
+- The settings screenshot was taken again.
+
+Verification:
+
+- Clean test run (`./gradlew clean test --offline`) on `main`'s working tree, with the source later committed as `dd0ad1e`: 410 tests in 21 classes, 0 failures, 0 errors, 0 skipped.
+  RuneLite client 1.13.10. No test was added or changed. The suite was not run again on this branch, which has the same `src`.
+- The README's 30 settings match the configuration, and its anchors and image paths resolve.
+- The comparison animation is rendered by the plugin classes of `bafc8c0`, whose animation code is the same, on a simulated client. It was accepted by eye and is not a live recording.
+- A last dose drunk with the vial removed gets the ordinary removal animation, with Drinking on or off: checked in the code and by running the plugin classes on a simulated client.
+- Not checked in the live client: that vial smashing case, the unsupported storage screens, dragging during an animation and the compatibility points the README marks as expected.
+- Mutation testing, the seeded stability harness and the local Plugin Hub build approximation were not run again.
+
+## Baseline of the pre-submission commit (2026-12-10)
+
+Superseded by the current baseline above. It covers `main` at `bafc8c0`, merged into this branch (`97c7eb7`); `src` is the same git tree (`b30fa5c`) on both.
 
 `bafc8c0` holds the last changes before Plugin Hub submission, made on top of `05cae8a`. The version is unchanged.
 
