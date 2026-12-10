@@ -35,6 +35,13 @@ Every slot in a switch animates at once, in both your inventory and your equipme
 
 </details>
 
+> [!CAUTION]
+> **Player-to-player trading is intentionally excluded from all animations.**
+>
+> Both the trade offer and confirmation screens remain completely untouched. Inventory animations are disabled throughout trading, preserving native item appearance, quantities and interactions.
+>
+> Normal animations resume once the trade has closed.
+
 ## Customisation
 
 Each effect can be switched on or off, timed and tuned on its own. Equipment, eating and drinking have separate durations and easing.
@@ -89,8 +96,6 @@ An item counts as eaten or drunk when you click **Eat** or **Drink** on it and t
 ## Supported interfaces
 
 Only your own inventory and worn equipment are animated.
-
-> **Trading with other players is intentionally excluded.** Neither trade screen, offer or confirmation, is modified. Offered items are never animated, inventory animations are disabled while you trade, and the trade keeps its native appearance, quantities and interaction.
 
 | | Where |
 | --- | --- |
