@@ -136,15 +136,14 @@ class InventoryTracker
 		}
 
 		// Slots replaced where they were are set aside first, unless what they held is found in a slot that was not
-		final List<Integer> candidates = new ArrayList<>();
+		final List<Integer> replacedInPlace = new ArrayList<>();
 		for (int slot : arrived)
 		{
 			if (left.contains(slot) && replaced.getOrDefault(slot, EMPTY) == ids[slot])
 			{
-				candidates.add(slot);
+				replacedInPlace.add(slot);
 			}
 		}
-		final List<Integer> replacedInPlace = new ArrayList<>(candidates);
 		boolean dropped = true;
 		while (dropped)
 		{

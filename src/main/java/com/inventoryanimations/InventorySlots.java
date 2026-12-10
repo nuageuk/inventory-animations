@@ -34,7 +34,7 @@ import net.runelite.api.widgets.WidgetUtil;
 /**
  * Finds the slots on screen. Each animated slot has a key: inventory slots use their index, and equipment slots
  * use {@link #EQUIPMENT_KEY} plus their {@link EquipmentInventorySlot} index, so the two never collide.
- * The inventory slots are in a panel beside the bank (or its worn equipment view), equipment stats screen, shop, deposit box, Grand Exchange or death's coffer while one is open,
+ * The inventory slots are in a panel beside the bank (or its worn equipment view), equipment stats screen, shop, deposit box, Grand Exchange, price checker or death's coffer while one is open,
  * and in the inventory tab otherwise. Only widgets that show the player's own inventory are listed, never the stock, offers or storage beside them.
  */
 final class InventorySlots

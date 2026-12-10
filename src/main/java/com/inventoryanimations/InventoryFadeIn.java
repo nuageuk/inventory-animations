@@ -37,9 +37,9 @@ import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.widgets.Widget;
 
 /**
- * Animates newly appeared inventory items in, by animating the opacity of their native slot widgets.
- * Where an {@link InventoryScaleInOverlay} can draw the item the native sprite is instead held invisible
- * while the overlay draws it scaling up.
+ * Animates items in inventory and equipment slots: newly appeared items, stack pulses and replacements.
+ * A fade alone animates the opacity of the native slot widget. Where an {@link InventoryScaleInOverlay} can draw
+ * a scale, pulse or replacement, the native sprite is instead held invisible while the overlay draws in its place.
  * Only the opacity is touched, never the item, bounds or visibility, so clicks behave as normal.
  * Must be used from the client thread.
  * <p>
@@ -281,16 +281,15 @@ class InventoryFadeIn
 		final boolean spriteFetched = bindPending(items, visible, now);
 		// Those bound together start together, once every sprite they needed has been fetched
 		final long started = spriteFetched ? Math.max(now, clock.getAsLong()) : now;
-		for (Iterator<Map.Entry<Integer, Fade>> it = fades.entrySet().iterator(); it.hasNext(); )
+		for (Iterator<Fade> it = fades.values().iterator(); it.hasNext(); )
 		{
-			final Map.Entry<Integer, Fade> entry = it.next();
-			final Fade fade = entry.getValue();
+			final Fade fade = it.next();
 			if (!fade.begun)
 			{
 				continue;
 			}
 
-			final Widget slot = InventorySlots.widget(client, items, entry.getKey());
+			final Widget slot = InventorySlots.widget(client, items, fade.key);
 			if (slot == null)
 			{
 				// Torn down inventory widgets are left alone, but equipment ones are only hidden and may be shown again
@@ -300,7 +299,7 @@ class InventoryFadeIn
 				}
 				else if (fade.sprite != null)
 				{
-					scaleIn.remove(entry.getKey());
+					scaleIn.remove(fade.key);
 				}
 				it.remove();
 			}
@@ -332,16 +331,15 @@ class InventoryFadeIn
 	private boolean bindPending(Widget items, boolean visible, long now)
 	{
 		boolean spriteFetched = false;
-		for (Iterator<Map.Entry<Integer, Fade>> it = fades.entrySet().iterator(); it.hasNext(); )
+		for (Iterator<Fade> it = fades.values().iterator(); it.hasNext(); )
 		{
-			final Map.Entry<Integer, Fade> entry = it.next();
-			final Fade fade = entry.getValue();
+			final Fade fade = it.next();
 			if (fade.begun)
 			{
 				continue;
 			}
 
-			final Widget slot = InventorySlots.widget(client, items, entry.getKey());
+			final Widget slot = InventorySlots.widget(client, items, fade.key);
 			if (!(isEquipment(fade) ? slot != null : visible) || now - fade.registered > InventorySlots.REDRAW_TIMEOUT_NANOS)
 			{
 				it.remove();

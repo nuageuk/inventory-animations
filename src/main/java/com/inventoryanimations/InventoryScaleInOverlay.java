@@ -88,7 +88,7 @@ class InventoryScaleInOverlay extends Overlay
 		setLayer(OverlayLayer.ABOVE_WIDGETS);
 	}
 
-	/** Returns the sprite for the slot's current contents, or null if it has not been drawn yet. */
+	/** Returns the sprite for the slot's current contents, or null if the client has none or it is blank. */
 	BufferedImage sprite(Widget slot)
 	{
 		return sprite(slot.getItemId(), slot.getItemQuantity());
