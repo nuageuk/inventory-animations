@@ -225,7 +225,11 @@ Previously accepted by hand (see the record above): all interfaces, the ghost co
 
 ## Current baseline (2026-12-10)
 
-This covers version 1.0.0, `main` at `dd0ad1e`, merged into this branch (`b62058a`); `src` is the same git tree (`815f2c2`) on both.
+This covers version 1.0.0, `main` at `769db13`, merged into this branch (`7213931`); `src` is the same git tree (`815f2c2`) on both.
+
+`769db13` changes only the README, adding that animations do not delay actions and removing phrases this repeated. Its `src` is that of `dd0ad1e`, so what follows
+applies to it unchanged. The statement rests on the code, whose only write to a slot is its opacity, and on the hand check recorded at the end of this file;
+input latency was not measured, and no test was run for this commit.
 
 `dd0ad1e` is a presentation and documentation change on top of `bafc8c0`. The version, animation behaviour, defaults, configuration keys, positions, ranges and overlay priorities are unchanged.
 
