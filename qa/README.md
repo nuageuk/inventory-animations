@@ -40,6 +40,7 @@ say nothing about client frame rate. The first lines it prints include JIT warm-
 
 A separate seeded long-session harness, kept outside the repository, drives the real plugin classes over a fake client with a virtual clock
 (a copy of `src/main` with the six `System.nanoTime` reads redirected). Its results are recorded under the final automated QA below.
+The harness is not published, so those results cannot be reproduced directly from this repository.
 
 ## Manual checks: several things consumed in one tick
 
@@ -82,7 +83,7 @@ The looting bag (`Bankside.LOOTINGBAG_ITEMS`, `WildernessLootingbag.ITEMS`), sho
 ## Manual checks: interfaces, compatibility and lifecycle
 
 - [ ] Open a shop, the deposit box, a trade, the Grand Exchange and a price checker while an animation runs, then close them: the inventory icons are native, and nothing replays.
-- [ ] In each of those interfaces, note whether items picked up, deposited or sold animate in the side inventory. Record the widget ids from the widget inspector for any that do, so support can be considered.
+- [ ] In each of those interfaces except a trade, which is excluded, note whether items picked up, deposited or sold animate in the side inventory.
 - [ ] Use a shop, a looting bag and a trade offer: none of their contents animate.
 - [ ] Swap two items in the inventory (drag) while an Eat click is waiting on one of them: both icons are native with no blend.
 - [ ] With Menu Entry Swapper making Eat or Drink the left-click, and with shift-click set to Drop: eating and drinking still animate, and a shift-click drop of food does not blend.
@@ -97,7 +98,8 @@ The looting bag (`Bankside.LOOTINGBAG_ITEMS`, `WildernessLootingbag.ITEMS`), sho
 
 ## Side inventories: what the diagnostic session showed
 
-One session with the diagnostic build (`diag/side-inventory-widgets`, local, never merged) visited each interface once, with a few items held, and changed the inventory once or more at each.
+One session with a diagnostic build (unpublished, never merged) visited each interface once, with a few items held, and changed the inventory once or more at each.
+Neither the build nor its raw log is in this repository, so these observations cannot be reproduced directly from it.
 Observed, summarised (the raw log is not kept):
 
 | Panel | Group | Slots | Empty slot | Redraw after the container event |
@@ -140,7 +142,7 @@ Still to check in the live client:
 
 ## Worn equipment beside the deposit box and in the bank's worn view
 
-Found with a second diagnostic build (the `[IA-DIAG2]` log, branch `diag/equipment-panels`, not merged):
+Found with a second diagnostic build (the `[IA-DIAG2]` log; unpublished, not merged, so these findings cannot be reproduced directly from this repository):
 
 - The deposit box shows worn items in `BankDepositbox.SLOT0`-`SLOT13` (192/10-20), one layer per slot as in the other equipment interfaces: three children, the item icon is child 1, hidden when the slot is empty. Its inventory is `BankDepositbox.INVENTORY` (192/24). Only the inventory was mapped before, so worn items leaving the panel were never animated.
 - The bank's worn equipment view hides `Bankside.ITEMS` (15/3, self-hidden) and shows the inventory in `Bankside.WORNOPS` (15/4): 28 children, empty slots shown with the empty slot item. Its Wear and Deposit clicks report 15/4 in `param1`. Switching views loads and closes no interface. The worn items there are the existing `Bankmain.WORNSLOT*` layers (12/68-78).
@@ -152,7 +154,7 @@ Manual checks (live client; each ends with every slot native):
 - [x] Bank worn view: Remove a worn item (it leaves the worn slot and arrives in the adjacent inventory), right-click Deposit an item from that inventory, and Wear one (it leaves the inventory and fades in on the worn slot).
 - [x] Both of the above with Animate while banking off: nothing animates in either interface, and the inventory tab animates as normal afterwards.
 - [x] Switch between the bank's inventory and worn views in the middle of an animation: every slot ends native.
-- [x] Death's coffer and trading exclusion : a trade shows no animation in the inventory, and the death's coffer inventory animates.
+- [x] Death's coffer and trading exclusion: a trade shows no animation in the inventory, and the death's coffer inventory animates.
 - [ ] Item sets and the party chest remain unsupported until their widgets are captured.
 
 ## Manual acceptance record (live client, 2026-12-08)
@@ -174,6 +176,7 @@ Accepted on 2026-12-09, after the sprite change (`369509f`):
 - The production build of that change, by eye: the extra outline around animated items is gone and the animations look right.
 - Measured on a diagnostic build making the same sprite call (GPU plugin on, stretched mode): pixel-identical to the native slot in all 16 slots probed
   (inventory and worn), including one stack shown as `260k`. Yellow and green stack numbers and noted items were not probed.
+  That build is unpublished, so the measurement cannot be reproduced directly from this repository.
 
 The defensive fixes and the longer drinking duration came after that session; see the final manual acceptance below.
 
@@ -196,7 +199,7 @@ Source review of the last two, at the revisions the Plugin Hub pins (Consumable 
 
 - Both draw with a `WidgetItemOverlay`. RuneLite renders those right after the interface is drawn (`Hooks.drawInterface`, layer `MANUAL`), so they sit below any `ABOVE_WIDGETS` overlay.
 - Consumable Cooldowns draws a semi-transparent fill of the item's shape over each item on cooldown, and nothing else. While our overlay draws the item sprite (which is opaque) above the widgets, that fill is underneath it. When the animation ends the native slot is restored and the fill shows again, which is the abrupt change seen. The tint is covered rather than missing, and no widget opacity is shared. Showing it during an animation would mean drawing in that same pass, which gives up drawing above the widgets (a requirement for these overlays, which are `ABOVE_WIDGETS`), or drawing the other plugin's tint ourselves, which would be specific to it. Left as a documented limitation.
-- Inventory ReTexture (Hide original sprite is on by default) sets the opacity of a re-textured item's slot to 255 each time it draws and leaves it there, and draws the replacement icon from its overlay. The two plugins use the same opacity value for "native hidden". Our code treats a slot that is already fully hidden as having nothing to animate (`fade.original >= hidden` in `InventoryFadeIn.step`), so appearance, replacement and pulses are skipped there, and it restores only what it wrote. A removal is different: a harness probe with a slot left at opacity 255 draws the ghost of the original item's sprite, not the replacement icon the player sees. Only ReTexture knows which icon is shown, so showing it correctly needs its mapping. Suppressing the ghost for a slot that another plugin has already hidden is a possible small change, but would make those items never animate, and it was not made without a way to confirm it in the client. A new item arriving in a slot before ReTexture has hidden it still animates as the original item, then changes.
+- Inventory ReTexture (Hide original sprite is on by default) sets the opacity of a re-textured item's slot to 255 each time it draws and leaves it there, and draws the replacement icon from its overlay. The two plugins use the same opacity value for "native hidden". Our code treats a slot that is already fully hidden as having nothing to animate (`fade.original >= hidden` in `InventoryFadeIn.step`), so appearance, replacement and pulses are skipped there, and it restores only what it wrote. A removal is different: a harness probe with a slot left at opacity 255 draws the ghost of the original item's sprite, not the replacement icon the player sees (the probe is not published, so this cannot be reproduced directly from this repository). Only ReTexture knows which icon is shown, so showing it correctly needs its mapping. Suppressing the ghost for a slot that another plugin has already hidden is a possible small change, but would make those items never animate, and it was not made without a way to confirm it in the client. A new item arriving in a slot before ReTexture has hidden it still animates as the original item, then changes.
 
 ## Release preparation pass (2026-12-09)
 
@@ -206,7 +209,7 @@ Automated, run on this branch after merging `main` (`src` identical to `main`):
 
 - Clean build (`./gradlew clean build --offline`): 341 tests, none failing.
 - Full mutation run: 37 of 37 killed, none survived or failed to apply, sources restored and the working tree clean afterwards.
-- Production LOC (physical / meaningful, the method in this file's history): 2,433 / 1,747 before this pass, 2,427 / 1,743 after.
+- Production LOC (physical / meaningful; the counting method is not recorded): 2,433 / 1,747 before this pass, 2,427 / 1,743 after.
 
 Changes in the pass: the unused no-overlay mode of `InventoryFadeIn` was removed (its tests now use a mock overlay that has no sprite, which fades only; the one test of the removed path was deleted), the unused Lombok dependency was dropped, and the default durations became 100 ms (drinking 400 ms). Tests that time animations pin the old 150 ms in their setup (`PluginHarness.pinDurations`), so their assertions are unchanged; `InventoryAnimationsConfigTest` asserts the new defaults.
 
@@ -290,7 +293,7 @@ Superseded by the current baseline above. It covers `main` at `aa0e7cd`, merged 
 
 ## Final automated QA (2026-12-09)
 
-Superseded by the final baseline above; the results here are those of `cd25eb4`.
+Superseded by the current baseline above; the results here are those of `cd25eb4`.
 
 Run for `main` at `cd25eb4`, merged into this branch (`79d0a2e`); `src` is identical on both. RuneLite client resolved to 1.13.9 (`build.gradle` asks for `latest.release`).
 
@@ -302,7 +305,8 @@ Run for `main` at `cd25eb4`, merged into this branch (`79d0a2e`); `src` is ident
   - X10-X23, X25, X26 and the changes of P01 and P09-P11 were reported killed by runs that did not separate compile failures from test failures, some of them on older code.
   - P02-P08 and P12 have never been run against the tests.
 
-Seeded stability harness against the final production classes (settle time 3.2 s of virtual time):
+Seeded stability harness against the final production classes (settle time 3.2 s of virtual time).
+The harness is not published, so these results cannot be reproduced directly from this repository.
 
 | Settings | Operations | Handler exceptions | Left over after settling |
 | --- | --- | --- | --- |
@@ -314,7 +318,7 @@ Seeded stability harness against the final production classes (settle time 3.2 s
 
 Heap after garbage collection stayed level in the valid-settings run. The harness uses a fake client, so it says nothing about real widgets, rendering or frame rate.
 
-## Final manual acceptance (before v1.0.0)
+## Final manual acceptance (v1.0.0)
 
 Partly done. A box is ticked only where the whole line has been checked by hand; notes record what has been checked of the others. Each check ends with every icon looking normal.
 
