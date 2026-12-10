@@ -90,12 +90,14 @@ An item counts as eaten or drunk when you click **Eat** or **Drink** on it and t
 
 Only your own inventory and worn equipment are animated.
 
+> **Trading with other players is intentionally excluded.** Neither trade screen, offer or confirmation, is modified. Offered items are never animated, inventory animations are disabled while you trade, and the trade keeps its native appearance, quantities and interaction.
+
 | | Where |
 | --- | --- |
 | **Inventory** | The inventory tab, and your inventory beside the bank, a deposit box, a shop, Grand Exchange offers, the price checker, death's coffer and Equipment Stats |
 | **Worn equipment** | The Worn Equipment tab, Equipment Stats, the bank's worn equipment view and the deposit box |
 
-The bank's item grid, shop stock, offers and other containers are never animated. Nothing is animated during a trade, and item sets and party chests are not supported yet.
+The bank's item grid, shop stock, Grand Exchange offers and other containers are never animated. Item sets and party chests are not supported yet.
 
 **Animate while banking** controls the bank, its worn equipment view and the deposit box. It does not affect the other screens.
 
