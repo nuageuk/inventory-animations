@@ -52,8 +52,8 @@ final class InventorySlots
 		InterfaceID.GeOffersSide.ITEMS, InterfaceID.GePricecheckerSide.ITEMS, InterfaceID.DeathCofferSide.ITEMS
 	};
 
-	/** What a trade shows instead of the inventory, during which nothing is animated. */
-	private static final int[] TRADING = {InterfaceID.Tradeside.SIDE_LAYER, InterfaceID.Trademain.CONTAINER};
+	/** What the offer and confirmation screens of a trade show, during which nothing is animated. */
+	private static final int[] TRADING = {InterfaceID.Tradeside.SIDE_LAYER, InterfaceID.Trademain.CONTAINER, InterfaceID.Tradeconfirm.UNIVERSE};
 
 	/** The key of the first equipment slot, which is above every inventory slot. */
 	static final int EQUIPMENT_KEY = 100;
@@ -101,7 +101,18 @@ final class InventorySlots
 	/** Whether the interface group holds one of them. */
 	static boolean isSideInventoryGroup(int groupId)
 	{
-		for (int id : SIDE_INVENTORIES)
+		return isInGroup(SIDE_INVENTORIES, groupId);
+	}
+
+	/** Whether the interface group is part of a trade. */
+	static boolean isTradingGroup(int groupId)
+	{
+		return isInGroup(TRADING, groupId);
+	}
+
+	private static boolean isInGroup(int[] ids, int groupId)
+	{
+		for (int id : ids)
 		{
 			if (WidgetUtil.componentToInterface(id) == groupId)
 			{

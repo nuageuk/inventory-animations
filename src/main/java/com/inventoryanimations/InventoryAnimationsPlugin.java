@@ -205,17 +205,20 @@ public class InventoryAnimationsPlugin extends Plugin
 	@Subscribe
 	public void onWidgetLoaded(WidgetLoaded event)
 	{
-		// The slots on screen are about to move between the inventory and a panel beside it, so nothing under way can be kept
-		if (InventorySlots.isSideInventoryGroup(event.getGroupId()))
-		{
-			clearAnimations();
-		}
+		clearIfInventoryReplaced(event.getGroupId());
 	}
 
 	@Subscribe
 	public void onWidgetClosed(WidgetClosed event)
 	{
-		if (InventorySlots.isSideInventoryGroup(event.getGroupId()))
+		clearIfInventoryReplaced(event.getGroupId());
+	}
+
+	private void clearIfInventoryReplaced(int groupId)
+	{
+		// The slots on screen are about to move between the inventory and a panel beside it, or a trade is starting or ending,
+		// so nothing under way can be kept
+		if (InventorySlots.isSideInventoryGroup(groupId) || InventorySlots.isTradingGroup(groupId))
 		{
 			clearAnimations();
 		}
