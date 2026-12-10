@@ -26,6 +26,7 @@
 package com.inventoryanimations;
 
 import java.awt.image.BufferedImage;
+import net.runelite.api.events.WidgetClosed;
 import net.runelite.api.events.WidgetLoaded;
 import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.widgets.Widget;
@@ -225,6 +226,88 @@ public class SideInventoriesTest extends PluginHarness
 		assertEquals(0, checkerSlot.opacity.get());
 	}
 
+	/** The two screens of a trade: the offer, with its inventory panel beside it, and the confirmation. */
+	private static final int[][] TRADE_SCREENS = {
+		{InterfaceID.Trademain.CONTAINER, InterfaceID.Tradeside.SIDE_LAYER},
+		{InterfaceID.Tradeconfirm.UNIVERSE},
+	};
+
+	private void openTrade(int[] screen)
+	{
+		final Widget trade = mock(Widget.class);
+		for (int id : screen)
+		{
+			when(client.getWidget(id)).thenReturn(trade);
+		}
+		for (int id : screen)
+		{
+			final WidgetLoaded loaded = new WidgetLoaded();
+			loaded.setGroupId(WidgetUtil.componentToInterface(id));
+			plugin.onWidgetLoaded(loaded);
+		}
+	}
+
+	private void leaveTrade(int[] screen)
+	{
+		for (int id : screen)
+		{
+			when(client.getWidget(id)).thenReturn(null);
+		}
+		for (int id : screen)
+		{
+			plugin.onWidgetClosed(new WidgetClosed(WidgetUtil.componentToInterface(id), 0, true));
+		}
+	}
+
+	@Test
+	public void nothingIsAnimatedOnEitherTradeScreen() throws Exception
+	{
+		for (int[] screen : TRADE_SCREENS)
+		{
+			have(SWORD, SHARK);
+			openTrade(screen);
+			update(SWORD, EMPTY_ID, PIE);
+
+			assertEquals("the redrawn slot is not taken", 0, slots[2].opacity.get());
+			assertNative(frame(60), 0, 1, 2);
+			leaveTrade(screen);
+		}
+	}
+
+	@Test
+	public void anAnimationUnderWayWhenATradeScreenOpensIsPutBackAndNeverReplayed() throws Exception
+	{
+		for (int[] screen : TRADE_SCREENS)
+		{
+			have(SWORD, SHARK);
+			update(SWORD, EMPTY_ID, PIE);
+			frame(20);
+			assertTouched(2);
+
+			openTrade(screen);
+			assertNative(frame(30), 0, 1, 2);
+			leaveTrade(screen);
+			assertNative(frame(40), 0, 1, 2);
+		}
+	}
+
+	@Test
+	public void whatChangedDuringATradeDoesNotAnimateOnLeavingEitherScreen() throws Exception
+	{
+		for (int[] screen : TRADE_SCREENS)
+		{
+			have(SWORD, SHARK);
+			openTrade(screen);
+			// The screen goes before anything has been redrawn or rendered since the change
+			announce(SWORD, EMPTY_ID, PIE);
+			leaveTrade(screen);
+			redraw();
+
+			assertEquals(0, slots[2].opacity.get());
+			assertNative(frame(60), 0, 1, 2);
+		}
+	}
+
 	@Test
 	public void nothingIsAnimatedWhileTradingEvenWithAnInventoryWidgetStillShown() throws Exception
 	{
@@ -258,17 +341,18 @@ public class SideInventoriesTest extends PluginHarness
 	@Test
 	public void animationsResumeOnceTheTradeHasClosed() throws Exception
 	{
-		final Widget trade = mock(Widget.class);
-		when(trade.isHidden()).thenReturn(false);
-		when(client.getWidget(InterfaceID.Tradeside.SIDE_LAYER)).thenReturn(trade);
-		have(SWORD);
-		update(SWORD, SHARK);
-		frame(60);
+		for (int[] screen : TRADE_SCREENS)
+		{
+			have(SWORD);
+			openTrade(screen);
+			update(SWORD, SHARK);
+			frame(60);
 
-		when(client.getWidget(InterfaceID.Tradeside.SIDE_LAYER)).thenReturn(null);
-		update(SWORD, SHARK, PIE);
-		assertEquals("what changed after the trade animates again", 255, slots[2].opacity.get());
-		assertNative(frame(3000), 0, 1, 2);
+			leaveTrade(screen);
+			update(SWORD, SHARK, PIE);
+			assertEquals("what changed after the trade animates again", 255, slots[2].opacity.get());
+			assertNative(frame(3000), 0, 1, 2);
+		}
 	}
 
 	@Test
