@@ -40,7 +40,7 @@ public interface InventoryAnimationsConfig extends Config
 	@ConfigItem(
 		keyName = "animateWhileBanking",
 		name = "Animate while banking",
-		description = "Also animate the inventory and equipment while the bank is open. The bank's own items are never animated",
+		description = "Also animate the inventory and equipment while the bank or a deposit box is open. The bank's own items are never animated",
 		position = 1
 	)
 	default boolean animateWhileBanking()
@@ -454,7 +454,7 @@ public interface InventoryAnimationsConfig extends Config
 	@ConfigItem(
 		keyName = "animateEquipment",
 		name = "Enabled",
-		description = "Animate worn items appearing, leaving, changing and stacking, in the worn equipment, equipment stats and bank equipment views",
+		description = "Animate worn items appearing, leaving, changing and stacking, in the worn equipment, equipment stats, bank equipment and deposit box views",
 		section = EQUIPMENT_SECTION,
 		position = 0
 	)
@@ -479,7 +479,7 @@ public interface InventoryAnimationsConfig extends Config
 
 	@ConfigItem(
 		keyName = "equipmentEasing",
-		name = "Replacement easing",
+		name = "Replace easing",
 		description = "How a replacement accelerates over its duration",
 		section = EQUIPMENT_SECTION,
 		position = 2
