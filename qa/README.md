@@ -220,9 +220,20 @@ Defaults are written into a profile the first time a plugin loads (`ConfigManage
 
 Previously accepted by hand (see the record above): all interfaces, the ghost correction, combo consumption, rapid equipment switching, and the compatibility results. Not checked by hand since the defaults changed: how the 100 ms and 400 ms defaults look and feel in the live client. Item sets and the party chest remain unsupported.
 
-## Final baseline (2026-12-10)
+## Current baseline (2026-12-10)
 
-This is the current result. It covers `main` at `aa0e7cd`, merged into this branch (`871db51`); `src` is identical on both.
+This covers version 1.0.0, `main` at `80b2091`, merged into this branch (`c90a375`); `src` is the same git tree on both.
+
+- Clean build (`./gradlew clean build --offline`) on this branch at `f09b5f5`: 410 tests in 21 classes, 0 failures, 0 errors, 0 skipped. RuneLite client 1.13.9.
+  A clean build of a copy of the release files with the version set to 1.0.0 gave the same 410 and `inventory-animations-1.0.0.jar`. `src` has not changed since either.
+- `b4f64b6`: the trade confirmation screen is excluded as well as the offer screen, and a trade interface loading or closing clears running animations.
+  Before this, a trade opened mid-animation could leave an inventory slot hidden. Three tests were added to `SideInventoriesTest` and one was extended to both screens.
+- Mutation testing was not run again. X02 was repointed at the rewritten handler and checked only to apply (`--list`: all 98 unique mutants apply).
+  Its result in `qa/mutation-results.txt` is for the earlier form. No mutant covers the confirmation screen or the trade clearing.
+
+## Baseline before the trade correction (2026-12-10)
+
+Superseded by the current baseline above. It covers `main` at `aa0e7cd`, merged into this branch (`871db51`); `src` is identical on both.
 
 - Clean build (`./gradlew clean build --offline`) on this branch: 407 tests in 21 classes, 0 failures, 0 errors, 0 skipped. RuneLite client 1.13.9.
 - `0890d40`: a drain now spends time on each row in proportion to how much it differs between the two sprites. Four tests were added to `SpriteBlendTest`.
@@ -276,4 +287,11 @@ Partly done. A box is ticked only where the whole line has been checked by hand;
   Moving the potion restores its native appearance at once (2026-12-10). Depositing and opening the bank not recorded.
 - [ ] At 1,800 ms, mid-animation: switch the plugin off (the item returns at once), then on (nothing replays).
 - [ ] Gear switch, deposit all and withdraw, and hop worlds during an animation.
+  Rapid gear switching passed (below). Deposit all, withdraw and world hopping not recorded.
+- [x] Rapid gear switching at the 600 ms maximum durations (2026-12-10): passed in the live client.
+- [x] Both trade screens are excluded (`b4f64b6`, 2026-12-10): trading acceptance passed in the live client, and the confirmation screen is text-only.
+  The trade scenarios were reported as a whole, not one by one.
 
+Animation duration and gameplay responsiveness are separate things. The duration is how long the picture takes to catch up: a worn slot blends from the old item
+and an arriving item fades in, for as long as the settings say. Responsiveness is whether clicks and swaps take effect as usual: no gameplay interaction delays or
+interference were observed (2026-12-10). This was judged by hand; input latency was not measured.
