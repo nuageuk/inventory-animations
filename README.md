@@ -109,7 +109,7 @@ CAPTURE (settings): assets/screenshots/settings.png - the plugin's settings pane
 | Animate while banking | On | Also animates the inventory and equipment while the bank or a deposit box is open |
 | Easing | Ease in-out cubic | The easing curve shared by the fade, scale and pulse effects |
 
-Each effect has its own section with an on/off switch, a duration (50 to 600 ms, 100 ms by default) and an intensity:
+Each effect has its own section with an on/off switch, a duration (50 to 600 ms, 200 ms by default) and an intensity:
 
 | Section | Intensity | Default |
 | --- | --- | --- |
@@ -120,7 +120,7 @@ Each effect has its own section with an on/off switch, a duration (50 to 600 ms,
 | Stack increase pulse | Peak size | 115% |
 | Stack decrease pulse | Lowest size | 85% |
 
-**Equipment**, **Eating** and **Drinking** have their own sections, each with an on/off switch, a duration and an easing curve (Ease in-out cubic by default). Equipment and Eating last 50 to 600 ms and 100 ms by default; Drinking lasts 50 to 1,800 ms and 400 ms by default:
+**Equipment**, **Eating** and **Drinking** have their own sections, each with an on/off switch, a duration and an easing curve. Equipment and Eating last 50 to 600 ms, 200 ms by default, with Ease in-out cubic easing. Drinking lasts 50 to 1,800 ms, 1,800 ms by default, with Linear easing:
 
 | Section | Controls |
 | --- | --- |
@@ -129,6 +129,8 @@ Each effect has its own section with an on/off switch, a duration (50 to 600 ms,
 | Drinking | Transitions between potion doses, including the last dose into its empty container. The style can be **Drain** (the default) or **Crossfade** |
 
 Food that is eaten whole uses the **Fade out** and **Scale out** sections like any other item that leaves.
+
+The drinking animation is only visual: it does not follow game ticks or show when you can drink again.
 
 ## Compatibility
 

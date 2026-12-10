@@ -46,6 +46,8 @@ final class SpriteBlend
 	private final int lastRow;
 	private final boolean drain;
 	private final float[] progress;
+	/** For a drain, where each row stands as the front sweeps down, and otherwise nothing. */
+	private final float[] position;
 
 	/** Where drainable is set, a sprite that only changes in part is drained rather than crossfaded. */
 	SpriteBlend(BufferedImage from, BufferedImage to, boolean drainable)
@@ -76,6 +78,40 @@ final class SpriteBlend
 		this.lastRow = last;
 		// Only a sprite that mostly stays put is a liquid draining, and anything else is crossfaded as a whole
 		this.drain = drainable && changed > 0 && changed <= visible / 2;
+		this.position = drain ? rowPositions() : null;
+	}
+
+	/**
+	 * Spaces the rows from the first that differs to the last by how much each differs between the two sprites,
+	 * keeping their order, so that a drain spends its time where there is something to see.
+	 */
+	private float[] rowPositions()
+	{
+		final float[] difference = new float[height];
+		float total = 0;
+		for (int i = 0; i < pixels.length; i++)
+		{
+			final int a = from[i] >>> 24;
+			final int b = to[i] >>> 24;
+			float pixel = Math.abs(a - b);
+			// Colour counts as it is seen, so that of a transparent pixel counts for nothing
+			for (int shift = 0; shift <= 16; shift += 8)
+			{
+				pixel += Math.abs((from[i] >> shift & 0xFF) * a - (to[i] >> shift & 0xFF) * b) / 255f;
+			}
+			difference[i / width] += pixel;
+			total += pixel;
+		}
+
+		final float[] positions = new float[height];
+		float above = 0;
+		// There is nothing to space out if the sprites only differ where both are transparent
+		for (int y = 0; y < height && total > 0; y++)
+		{
+			positions[y] = firstRow + (above + difference[y] / 2) / total * (lastRow + 1 - firstRow);
+			above += difference[y];
+		}
+		return positions;
 	}
 
 	private int[] centred(BufferedImage image)
@@ -93,7 +129,7 @@ final class SpriteBlend
 	/**
 	 * Returns the image a fraction t of the way from the first sprite to the second, which is shared between calls.
 	 * Pixels that are the same in both stay as they are. Of those that differ, a drain changes the top rows first,
-	 * with a soft edge, and otherwise they all change together.
+	 * with a soft edge and longest over the rows that differ most, and otherwise they all change together.
 	 */
 	BufferedImage at(float t)
 	{
@@ -101,7 +137,7 @@ final class SpriteBlend
 		final float front = firstRow + t * (lastRow + 1 - firstRow + soft);
 		for (int y = 0; y < height; y++)
 		{
-			progress[y] = drain ? Math.max(0f, Math.min(1f, (front - y) / soft)) : t;
+			progress[y] = drain ? Math.max(0f, Math.min(1f, (front - position[y]) / soft)) : t;
 		}
 
 		for (int i = 0; i < pixels.length; i++)
