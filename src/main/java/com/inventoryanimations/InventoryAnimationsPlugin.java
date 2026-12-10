@@ -78,7 +78,7 @@ public class InventoryAnimationsPlugin extends Plugin
 	@Inject
 	private InventoryScaleInOverlay scaleIn;
 
-	/** How many game ticks an eat or drink click may take to show in the inventory, which is normally the next one. */
+	/** How many game ticks a click on an item may take to show in the inventory, which is normally the next one. */
 	private static final int CONSUMPTION_TICKS = 2;
 
 	private static class Consumption

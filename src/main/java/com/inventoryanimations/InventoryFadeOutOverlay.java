@@ -42,7 +42,7 @@ import net.runelite.client.ui.overlay.OverlayLayer;
 import net.runelite.client.ui.overlay.OverlayPosition;
 
 /**
- * Draws a fading and shrinking copy of an item that has just left the inventory over its now empty slot.
+ * Draws a fading and shrinking copy of an item that has just left the inventory or equipment over its now empty slot.
  * The ghost never covers a slot that holds an item, and never reacts to input.
  * The overlay is drawn in RuneLite's layer above all widgets, after everything native has been painted,
  * over whichever inventory interface is on screen.
