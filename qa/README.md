@@ -222,10 +222,30 @@ Previously accepted by hand (see the record above): all interfaces, the ghost co
 
 ## Current baseline (2026-12-10)
 
-This covers version 1.0.0, `main` at `80b2091`, merged into this branch (`c90a375`); `src` is the same git tree on both.
+This covers version 1.0.0, `main` at `05cae8a`, merged into this branch (`4d15503`); `src` is the same git tree (`538bab8`) on both.
+
+`05cae8a` is a behaviour-preserving refactor of the release at `80b2091`. The version is unchanged.
+
+- `InventoryFadeIn.update` and `bindPending` loop over the fades themselves and use each fade's own key, which is the key it is stored under.
+- `InventoryTracker.diff` fills the list of slots replaced in place directly, without first building a second list and copying it.
+- Five comments were corrected, in `InventoryAnimationsPlugin`, `InventoryFadeIn`, `InventoryFadeOutOverlay`, `InventoryScaleInOverlay` and `InventorySlots`.
+- Production code went from 2,564 to 2,561 physical lines, and from 1,821 to 1,818 lines excluding blank and comment lines.
+
+Verification:
+
+- Clean build (`./gradlew clean build --offline`) on `main`'s working tree, with the changes later committed as `05cae8a`: 410 tests in 21 classes, 0 failures, 0 errors, 0 skipped.
+  RuneLite client 1.13.9. No test was added or changed. The suite was not run again on this branch, which has the same `src`.
+- Compiled class comparison with a fresh build of `80b2091`: 20 of the 22 production class files are byte-identical. Those that differ are `InventoryFadeIn` and `InventoryTracker`,
+  and with line numbers and constant pool positions set aside, only the instructions of `InventoryFadeIn.update`, `InventoryFadeIn.bindPending` and `InventoryTracker.diff` changed.
+- Not checked in the live client. The manual acceptance recorded below was done before the refactor.
+- Mutation testing and the seeded stability harness were not run again. The text of all 98 unique mutants still occurs exactly once in the source; none was compiled or run.
+
+## Baseline of the 1.0.0 release commit (2026-12-10)
+
+Superseded by the current baseline above. It covers `main` at `80b2091`, merged into this branch (`c90a375`).
 
 - Clean build (`./gradlew clean build --offline`) on this branch at `f09b5f5`: 410 tests in 21 classes, 0 failures, 0 errors, 0 skipped. RuneLite client 1.13.9.
-  A clean build of a copy of the release files with the version set to 1.0.0 gave the same 410 and `inventory-animations-1.0.0.jar`. `src` has not changed since either.
+  A clean build of a copy of the release files with the version set to 1.0.0 gave the same 410 and `inventory-animations-1.0.0.jar`. `src` had not changed since either.
 - `b4f64b6`: the trade confirmation screen is excluded as well as the offer screen, and a trade interface loading or closing clears running animations.
   Before this, a trade opened mid-animation could leave an inventory slot hidden. Three tests were added to `SideInventoriesTest` and one was extended to both screens.
 - Mutation testing was not run again. X02 was repointed at the rewritten handler and checked only to apply (`--list`: all 98 unique mutants apply).
