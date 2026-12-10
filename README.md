@@ -4,9 +4,18 @@
 
 Items in RuneScape snap in and out of existence. Inventory Animations gives your inventory and worn equipment smooth fades, scaling and pulses instead, and shows food and potions being eaten and drunk. It is purely cosmetic: it never changes your items, clicks, menus or inputs, and nothing is sent to the game.
 
-<img src="assets/demos/gameplay-showcase.png" alt="Twelve animations playing together: picking up, dropping, stacks growing and shrinking, eating, drinking with Drain and Crossfade, equipping, swapping, removing and banking" width="820">
+[Installation](#installation)
+
+<img src="assets/demos/comparison.png" alt="The same changes without and with the plugin: a potion draining dose by dose to an empty vial, a helm and weapon blending into their replacements, and logs fading as they are dropped and picked up" width="688">
 
 <sub>The demonstrations on this page are rendered by the plugin's own animation code using the game's item sprites. They are not in-game recordings.</sub>
+
+<details>
+<summary>All twelve animations</summary>
+
+<img src="assets/demos/gameplay-showcase.png" alt="Twelve animations playing together: picking up, dropping, stacks growing and shrinking, eating, drinking with Drain and Crossfade, equipping, swapping, removing and banking" width="820">
+
+</details>
 
 ## Features
 
@@ -22,7 +31,7 @@ Items that only move or swap slots are not treated as new.
 
 ### Gear switches
 
-Every slot in a switch animates at once, in both your inventory and your equipment.
+The slots that change in a switch animate in both your inventory and your equipment.
 
 <img src="assets/demos/gear-switch.png" alt="A switch from melee to ranged gear and back on the Equipment Stats screen, with worn items blending into their replacements" width="580">
 
@@ -44,15 +53,13 @@ Every slot in a switch animates at once, in both your inventory and your equipme
 
 ## Customisation
 
-Each effect can be switched on or off, timed and tuned on its own. Equipment, eating and drinking have separate durations and easing.
-
 <img src="assets/demos/customisation-showcase.png" alt="Sixteen tiles comparing fade only, scale only, both together, stack pulses, Drain and Crossfade at 400 and 1,800 ms, and the four easing curves" width="820">
 
 <sub>Fades, scales, pulses and easing are shown at 600 ms, longer than the 200 ms default, so the differences are easy to see.</sub>
 
 - **Fade, scale or both:** switch off **Scale in** to fade only, or **Fade in** to scale only. **Scale out** and **Fade out** work the same way for items leaving.
 - **Strength:** set how faint or small items start or end, and how far stacks swell or shrink.
-- **Speed:** 50 to 600 ms for each effect, and up to 1,800 ms for drinking.
+- **Speed:** 50 to 600 ms, set separately for each effect, and up to 1,800 ms for drinking.
 - **Drinking style:** **Drain** or **Crossfade**.
 
 ### Easing
@@ -77,10 +84,25 @@ These are starting points to set up by hand; the plugin has no built-in presets.
 - **Smooth:** set fade, scale, equipment and eating durations to 400 ms, and both stack pulses to 300 ms.
 - **Minimal:** turn **Scale in**, **Scale out** and both stack pulses off. Set drinking to **Crossfade** at 400 ms.
 - **Potions only:** turn **Fade in**, **Fade out**, **Scale in**, **Scale out**, both stack pulses, **Equipment** and **Eating** off. Leave **Drinking** as it is.
+- **Fast switching:** for recognising new items sooner.
+  - **Fade in:** **Duration** 100 ms and **Starting visibility** 75%.
+  - **Scale in:** **Duration** 100 ms and **Starting scale** 90%.
+  - **Easing** (top of the panel): Ease-out cubic.
+  - **Equipment** and **Drinking:** Off.
+
+In **Fast switching**, turning **Equipment** off also stops worn items animating when they are equipped, removed or stacked, as replacements have no switch of their own. If you still want worn equipment to animate, leave **Equipment** on and set **Replacement duration** to 50 ms instead. With **Drinking** off, a new potion dose still fades and scales in, using the settings above. To see new items sooner still, raise the starting visibility and scale further, or turn **Fade in** and **Scale in** off. For completely immediate feedback, also turn off **Fade out** and **Scale out** (the copies of items that have left), both stack pulses and **Eating**.
+
+### Responsiveness
+
+Animations only change what you see. A slot may already hold something new, or be empty, while its animation is still playing, and your clicks act on what is really there. Settings that show items faster help you recognise them sooner; they do not change how quickly the game responds.
+
+Fade and scale have separate durations and run independently. An animation that uses both ends when the longer one finishes.
 
 ## Eating and drinking
 
 Food eaten whole leaves like any other item. Food that leaves something behind blends into it. A potion changes into its next dose, and the last dose into the empty container, without changing size or position.
+
+With Barbarian vial smashing enabled, the final dose removes the vial from your inventory, triggering the normal item removal animation instead.
 
 | Drain (default) | Crossfade |
 | :---: | :---: |
@@ -89,7 +111,7 @@ Food eaten whole leaves like any other item. Food that leaves something behind b
 - **Drain** lowers the liquid from the top down. Where a sprite changes too much for that to work, it crossfades instead.
 - **Crossfade** blends the whole sprite at once.
 
-By default a drink drains at a steady pace over 1,800 ms, about the length of the usual three-tick delay between potions. It is not a cooldown timer: it begins when your inventory updates, runs for the time you set and does not follow game ticks.
+By default a drink takes 1,800 ms, about the length of the usual three-tick delay between potions. The level does not fall at an even speed, even with Linear easing: the drain spends longer on the parts of the sprite that change most. It is not a cooldown timer: it begins when your inventory updates, runs for the time you set and does not follow game ticks.
 
 An item counts as eaten or drunk when you click **Eat** or **Drink** on it and that slot then changes. Other changes, such as dropping, banking or decanting, use the ordinary animations. So do partly eaten food and potion doses while **Eating** or **Drinking** is switched off.
 
@@ -102,7 +124,7 @@ Only your own inventory and worn equipment are animated.
 | **Inventory** | The inventory tab, and your inventory beside the bank, a deposit box, a shop, Grand Exchange offers, the price checker, death's coffer and Equipment Stats |
 | **Worn equipment** | The Worn Equipment tab, Equipment Stats, the bank's worn equipment view and the deposit box |
 
-The bank's item grid, shop stock, Grand Exchange offers and other containers are never animated. Item sets and party chests are not supported yet.
+The bank's item grid, shop stock, Grand Exchange offers and other containers are never animated. Other storage screens, such as group storage, the seed vault, item sets and party chests, are not supported: the inventory they show beside them is not animated either.
 
 **Animate while banking** controls the bank, its worn equipment view and the deposit box. It does not affect the other screens.
 
@@ -179,7 +201,7 @@ The bank's item grid, shop stock, Grand Exchange offers and other containers are
 | --- | --- | --- |
 | Enabled | On | Animate worn items at all: appearing, leaving, changing and stacking |
 | Replacement duration | 200 ms (50 to 600) | How long a worn item takes to change into its replacement, including a change of charge |
-| Replacement easing | Ease-in-out cubic | The easing of a replacement |
+| Replace easing | Ease-in-out cubic | The easing of a replacement |
 
 ### Eating
 
@@ -204,15 +226,23 @@ Worn items that are equipped or removed use the fade and scale sections, like in
 
 ## Compatibility and limitations
 
-The plugin only changes how an item is drawn, and shows the game's own item while you drag it or if an effect cannot be drawn. Effects are drawn above the interface, so while an item animates it covers what other plugins draw on it.
+The plugin only changes how an item is drawn. Scaling, pulses, replacements, eating, drinking and items leaving are drawn above the interface, so while one plays it can cover what other plugins draw on that slot. A fade-in with **Scale in** off instead fades the game's own item.
+
+Dragging an item ends an effect drawn above the interface and shows the game's own item; a fade on the game's item carries on while you drag. The game's item is also shown if an effect cannot be drawn.
+
+Results below were seen in game. Points marked *expected* follow from the order in which RuneLite draws and have not been checked on screen.
 
 | Tried alongside | Result |
 | --- | --- |
-| Inventory Tags, Item Charges, Bank Recall, 117 HD | Work |
+| Inventory Tags | Works. *Expected:* while an animation plays, tags may be covered by the animated sprite, or show before the item has finished appearing |
+| Item Charges | Works, and counters are kept. *Expected:* a counter may be covered while an animation plays |
+| Bank Recall, 117 HD | Work |
 | Consumable Cooldowns | Visual only: the cooldown tint is hidden during an animation and returns when it ends |
 | Bank Ballet | Visual only: the two animations can clash |
 | Instant Inventory | Visual only: items update before the animation starts |
 | Inventory ReTexture | Incompatible: retextured items may not animate, or may animate as the original item |
+
+If you rely on seeing cooldowns, turn **Drinking** off. A new dose then only fades and scales in, which covers the tint for 200 ms by default instead of 1,800 ms. *Expected:* to keep the tint visible throughout, turn **Scale in** and **Eating** off as well, so that new items only fade, as the game's own item.
 
 Known limitations:
 
