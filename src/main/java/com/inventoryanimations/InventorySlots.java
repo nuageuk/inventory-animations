@@ -28,6 +28,7 @@ package com.inventoryanimations;
 import net.runelite.api.Client;
 import net.runelite.api.EquipmentInventorySlot;
 import net.runelite.api.gameval.InterfaceID;
+import net.runelite.api.gameval.ItemID;
 import net.runelite.api.widgets.Widget;
 import net.runelite.api.widgets.WidgetUtil;
 
@@ -59,7 +60,7 @@ final class InventorySlots
 	static final int EQUIPMENT_KEY = 100;
 
 	/** The item the client shows in an empty slot. */
-	private static final int EMPTY_SLOT_ITEM = 6512;
+	private static final int EMPTY_SLOT_ITEM = ItemID.BLANKOBJECT;
 
 	/** The item icon is the second child of each equipment slot's layer. */
 	private static final int EQUIPMENT_ICON_CHILD = 1;

@@ -89,7 +89,7 @@ Food eaten whole leaves like any other item. Food that leaves something behind b
 - **Drain** lowers the liquid from the top down. Where a sprite changes too much for that to work, it crossfades instead.
 - **Crossfade** blends the whole sprite at once.
 
-By default a drink drains at a steady pace over 1,800 ms, about the length of the usual three-tick delay between potions. The animation is only visual: it begins when your inventory updates, does not follow game ticks and does not show when you can drink again.
+By default a drink drains at a steady pace over 1,800 ms, about the length of the usual three-tick delay between potions. It is not a cooldown timer: it begins when your inventory updates, runs for the time you set and does not follow game ticks.
 
 An item counts as eaten or drunk when you click **Eat** or **Drink** on it and that slot then changes. Other changes, such as dropping, banking or decanting, use the ordinary animations. So do partly eaten food and potion doses while **Eating** or **Drinking** is switched off.
 

@@ -55,7 +55,7 @@ import net.runelite.client.ui.overlay.OverlayManager;
 
 @PluginDescriptor(
 	name = "Inventory Animations",
-	description = "Smooth, cosmetic animations for your inventory and equipment, including eating and drinking.",
+	description = "Bring your inventory to life: items fade, gear blends and potions drain.",
 	tags = {"inventory", "equipment", "animation", "fade", "visual", "cosmetic"}
 )
 public class InventoryAnimationsPlugin extends Plugin
