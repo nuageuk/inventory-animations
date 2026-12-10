@@ -222,7 +222,29 @@ Previously accepted by hand (see the record above): all interfaces, the ghost co
 
 ## Current baseline (2026-12-10)
 
-This covers version 1.0.0, `main` at `05cae8a`, merged into this branch (`4d15503`); `src` is the same git tree (`538bab8`) on both.
+This covers version 1.0.0, `main` at `bafc8c0`, merged into this branch (`97c7eb7`); `src` is the same git tree (`b30fa5c`) on both.
+
+`bafc8c0` holds the last changes before Plugin Hub submission, made on top of `05cae8a`. The version is unchanged.
+
+- The description in `runelite-plugin.properties` and `@PluginDescriptor` is now "Bring your inventory to life: items fade, gear blends and potions drain."
+- `InventorySlots` takes the empty slot item from `gameval.ItemID.BLANKOBJECT` instead of the literal 6512, which is the same value.
+- The README says the drinking animation is not a cooldown timer.
+
+Verification, on `main`'s working tree with the changes later committed as `bafc8c0`:
+
+- Clean build (`./gradlew clean build --refresh-dependencies`): 410 tests in 21 classes, 0 failures, 0 errors, 0 skipped. RuneLite client 1.13.10. No test was added or changed.
+- Local approximation of the Plugin Hub `standard` build against RuneLite 1.13.10 on Java 11: successful. It used the Gradle distribution, init script and API recorder
+  of the `plugin-hub-tooling` v6 bundle, with the standard build template and the Hub's dependency verification. None of the packager's disallowed APIs is used,
+  all 22 classes target Java 11, and the descriptor, properties, icon and licence checks pass.
+- This is not an official Plugin Hub result. The packager was not run end to end: its repository clone, commit history step, review bot and CI were not exercised.
+- Compiled class comparison with the same build of `05cae8a`: 20 of the 22 class files are byte-identical. `InventoryAnimationsPlugin` differs by its description,
+  and `InventorySlots` has the same constants and instructions.
+- Not checked in the live client. Mutation testing and the seeded stability harness were not run again. The text of all 98 unique mutants still occurs exactly once
+  in the source; none was compiled or run.
+
+## Baseline of the refactor (2026-12-10)
+
+Superseded by the current baseline above. It covers `main` at `05cae8a`, merged into this branch (`4d15503`); `src` is the same git tree (`538bab8`) on both.
 
 `05cae8a` is a behaviour-preserving refactor of the release at `80b2091`. The version is unchanged.
 
